@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Navis
+Comment=Navis Zero: deeltjesleven zonder randen (Primordium) voor de CaPuZ
+Exec=/usr/local/bin/navis-zero
+Icon=share/images/navis-zero.png
+Terminal=false
+Type=Application
