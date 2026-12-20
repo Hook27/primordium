@@ -55,11 +55,11 @@
   #mx div{aspect-ratio:1;border-radius:2px;cursor:ns-resize}
   #tog{position:fixed;top:12px;left:12px;z-index:5;width:36px;height:36px;border-radius:11px;
     font-size:18px;line-height:1;display:none;background:rgba(10,10,24,.8)}
-  #hud{position:fixed;right:13px;bottom:11px;font-size:11px;line-height:1.5;opacity:.45;text-align:right;pointer-events:none}
-  #hint,#msg{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);font-size:12.5px;width:max-content;
+  #hud{position:fixed;right:13px;bottom:62px;font-size:11px;line-height:1.5;opacity:.45;text-align:right;pointer-events:none}
+  #hint,#msg{position:fixed;left:50%;bottom:68px;transform:translateX(-50%);font-size:12.5px;width:max-content;
     max-width:calc(100% - 40px);text-align:center;line-height:1.5;pointer-events:none;text-shadow:0 0 14px #000}
   #hint{color:var(--g);opacity:.92;transition:opacity 1.4s}
-  #msg{bottom:58px;color:#f1eeff;opacity:0;transition:opacity .5s}
+  #msg{bottom:96px;color:#f1eeff;opacity:0;transition:opacity .5s}
   #about{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;
     padding:18px;background:rgba(2,2,8,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   #about.show{display:flex}
@@ -78,12 +78,46 @@
     background:rgba(8,8,16,.6);border:1px solid rgba(255,255,255,.14);
     border-radius:9px;padding:5px 10px;transition:opacity .15s,background .15s}
   #home:hover{opacity:1;background:rgba(8,8,16,.85)}
-  @media (max-width:640px){#hint,#msg{bottom:60px}}
+  .glass{background:rgba(10,10,24,.72);backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px);
+    border:1px solid rgba(143,128,255,.2);box-shadow:0 12px 44px rgba(0,0,0,.55)}
+  #tl{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(640px,calc(100% - 24px));
+    display:flex;align-items:center;gap:10px;padding:7px 11px;z-index:4;border-radius:12px}
+  #tl button{min-width:38px;padding:6px 8px;font-size:12px;line-height:1}
+  #tTime{min-width:78px;text-align:right;font-size:11.5px;font-variant-numeric:tabular-nums;color:#e6e3ff}
+  #tSl{flex:1;min-width:60px;height:6px}
+  #tSl::-webkit-slider-thumb{width:15px;height:15px;cursor:grab}
+  #tSl::-moz-range-thumb{width:15px;height:15px}
+  #life{position:fixed;top:48px;right:12px;width:272px;padding:8px 11px 9px;z-index:4;font-size:11px;border-radius:14px}
+  #life[hidden]{display:none}
+  .lh{display:flex;align-items:baseline;gap:8px}
+  .lh h2{font-size:12px;letter-spacing:2px;color:var(--g);font-weight:700}
+  .lh #lifeAge{color:#fff;font-variant-numeric:tabular-nums}
+  .lh button{margin-left:auto;padding:1px 7px;font-size:11px;line-height:1.4}
+  #lifeStat{color:#d2cdf6;margin:3px 0 5px;font-variant-numeric:tabular-nums}
+  #lifeC{display:block;width:100%;height:58px;border-radius:5px;background:rgba(5,5,12,.55)}
+  #lifeEv{list-style:none;margin-top:6px;max-height:7.6em;overflow:auto;line-height:1.55;color:#d8d4f6}
+  #lifeEv li{display:flex;gap:7px}
+  #lifeEv time{color:#a9a3d6;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+  #lifeEv .chip{flex:none;width:9px;height:9px;margin-top:5px;border-radius:2px}
+  #lifeEv::-webkit-scrollbar{width:5px}#lifeEv::-webkit-scrollbar-thumb{background:#262448;border-radius:3px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .food{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px;font-size:10px;opacity:.9}
+  .food .fl{margin-right:2px;opacity:.75}
+  .sw{position:relative;display:inline-flex;cursor:pointer}
+  .sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .sw span{display:inline-block;min-width:18px;height:18px;border-radius:5px;border:2px solid transparent}
+  .sw.mix span{padding:0 5px;line-height:14px;font-size:10px;color:#e6e3ff;background:#17162f}
+  .sw input:checked+span{border-color:#fff}
+  .sw input:focus-visible+span{outline:2px solid var(--g);outline-offset:2px}
+  #mxNote{font-size:9px;opacity:.55;margin-top:5px;line-height:1.4}
+  @media (max-width:1180px){#hint,#msg{bottom:112px}#msg{bottom:140px}}
+  @media (max-width:640px){#hud{display:none}#hint,#msg{bottom:66px}#msg{bottom:94px}#tTime{min-width:62px}
+    #life{top:auto;bottom:62px;left:12px;right:12px;width:auto}#lifeEv{max-height:3.2em}}
   @media (prefers-reduced-motion:reduce){#ui,#hint,#msg{transition:none}}
 </style>
 </head>
 <body>
-<canvas id="c" role="img" aria-label="Particle life in three dimensions: coloured spheres self-organise into living forms in a dark, foggy deep that travels with the camera. Drag to orbit, click a form to follow it, drag it to tow it."></canvas>
+<canvas id="c" role="img" aria-label="Particle life in three dimensions: coloured spheres self-organise into living forms in a dark, foggy deep that travels with the camera. Drag to orbit, click a form to follow it, drag it to tow it, rewind on the timeline."></canvas>
 <div id="vig"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <div id="ring"></div>
@@ -96,8 +130,8 @@
   <div class="btns">
     <button class="pri" id="bRand" title="Rolls a brand-new random matrix from a fresh seed: new rules for the same particles (key R).">&#9889; Randomize</button>
     <button id="bReset" title="Scatters the particles afresh through the whole deep, keeping the rules (key N).">&#8635; Respawn</button>
-    <button id="bPause" title="Freezes the swarm; the camera still moves (space).">&#10073;&#10073; Pause</button>
-    <button id="bMouse" title="Orbit: drag empty space to turn the camera, click a form to follow it, drag a form to tow it. Click to switch to Push or Pull (key C).">&#10227; Orbit</button>
+    <button id="bPause" title="Pause to look at the past on the timeline, or play on from the moment on screen (space).">&#10073;&#10073; Pause</button>
+    <button id="bMouse" title="Orbit: drag empty space to turn the camera, click a form to follow it, drag a form to tow it. Click to switch to Push (key C).">&#10227; Orbit</button>
     <button id="bAud" style="grid-column:1/3" title="Generative ambient music conducted by the swarm (key A).">&#128263; Audio</button>
   </div>
   <div class="pre">
@@ -109,7 +143,7 @@
   </div>
   <div class="mini">
     <button id="bMut" title="Nudges every rule by a small random amount, keeping the creature's character but shifting its behaviour (key M).">&#9883; Mutate</button>
-    <button id="bEvo" title="Keeps mutating a little every few seconds, so the ecosystem slowly drifts on its own. Click again to stop (key E).">&#8734; Evolve</button>
+    <button id="bEvo" title="Keeps mutating a little every few seconds, so the ecosystem slowly drifts on its own. Part of the timeline, so it replays exactly (key E).">&#8734; Evolve</button>
     <button id="bPal" title="Cycles the colour scheme (spectrum, fire, ice, candy, mono). Changes only the look (key P).">&#127912; Palette</button>
   </div>
   <div class="btns" style="margin-top:6px">
@@ -118,19 +152,43 @@
     <button id="bSnap" style="grid-column:1/3" title="Saves the current view as a PNG, just the artwork (key S).">&#128247; Save PNG</button>
   </div>
   <div class="seed">seed <input id="seedIn" spellcheck="false" autocomplete="off" title="Copy a seed to keep the rules, or paste one (Primordium and Navis seeds work too) and press Load"><button id="bSeed">Load</button></div>
-  <div class="lbl" style="margin-top:9px">camera &amp; lens</div>
+  <div class="lbl" style="margin-top:9px">voyage</div>
   <div class="btns">
     <button id="bFol" style="grid-column:1/3" title="Follow the largest form near the centre of the view, or let go of the one you follow (key F). You can also click a form.">&#9678; Follow</button>
+    <button id="bFeed" title="Drops a portion of food in a shell around the form you follow (key G). In Feed mode you can also strew food with the mouse.">&#127793; Feed</button>
+    <button id="bLife" title="Shows or hides the life story of the form you follow (key J).">&#128214; Life</button>
+    <button id="bTravel" title="Takes the form you follow to a new world: fresh rules and fresh soup, while it keeps its own rules (key T).">&#9992; Travel</button>
+    <button id="bMeet" title="Rolls other rules for how the guests and the locals treat each other.">&#8635; Meeting</button>
+  </div>
+  <div class="food" id="food" role="radiogroup" aria-label="Food: which species to feed"></div>
+  <div class="lbl" style="margin-top:9px">camera &amp; lens</div>
+  <div class="btns">
     <button id="bOrb" title="The camera slowly circles its centre by itself whenever you let go (key O).">&#8635; Auto-orbit</button>
     <button id="bView" title="Back to the starting angle and distance; the centre stays where it is (key 0).">&#8982; Reset view</button>
   </div>
   <div id="lens"></div>
-  <div class="lbl" style="margin-top:9px">keys &middot; space r m e p a n c f o 0 h &middot; arrows</div>
+  <div class="lbl" style="margin-top:9px">keys &middot; space , . l &middot; r m e p a n c f g t j o 0 h &middot; arrows</div>
   <div class="lbl">interaction matrix &middot; drag cells &updownarrow;</div>
   <div id="mx"></div>
+  <div id="mxNote" hidden>Top left: the locals' rules. Bottom right: the guests' own. The rest: how they meet.</div>
 </div>
+<div id="tl" class="glass" role="group" aria-label="Time">
+  <button id="bPlay" aria-label="Pause" title="pause, or play on from the moment on screen (space)">&#10073;&#10073;</button>
+  <input id="tSl" type="range" min="0" max="0" step="0.05" value="0"
+    aria-label="Timeline: the last 60 seconds. Drag back to look at the past.">
+  <span id="tTime">LIVE</span>
+  <button id="bLive" aria-label="Back to live" title="back to live (L)">&#9197;</button>
+</div>
+<section id="life" class="glass" aria-labelledby="lifeT" hidden>
+  <div class="lh"><h2 id="lifeT">LIFE</h2><span id="lifeAge">0:00</span>
+    <button id="lifeX" aria-label="Close the life story (J)" title="close (J)">&#10005;</button></div>
+  <div id="lifeStat"></div>
+  <canvas id="lifeC" aria-hidden="true"></canvas>
+  <ol id="lifeEv" aria-label="Events in this life"></ol>
+  <div id="lifeLive" class="sr" role="status" aria-live="polite"></div>
+</section>
 <div id="hud"></div>
-<div id="hint">drag to orbit &middot; click a form to follow it &middot; drag it to tow &middot; scroll to dive &middot; shift-drag to drift</div>
+<div id="hint">drag to orbit &middot; click a form to follow it &middot; drag it to tow &middot; scroll to dive &middot; rewind on the timeline</div>
 <div id="msg" role="status" aria-live="polite"></div>
 <div id="about" role="dialog" aria-modal="true" aria-labelledby="abT"><div class="card">
   <h2 id="abT">ABYSSUS</h2>
@@ -162,10 +220,33 @@
     <li><b>Tow</b> &mdash; drag a form and every particle in it gets the same push across the view, so its
       shape and its own motion stay intact, and it keeps its own depth. Towing to the edge of the screen
       carries the view along. <code>shift</code> + arrows tow the form you follow.</li>
-    <li><b>Travel</b> &mdash; the deep is a cube that wraps on all six faces and is always centred on the
-      camera. Whatever drifts past its far side comes back on the opposite side as fresh primordial soup,
-      always out of sight, so wherever a form takes you there is new water ahead. Drift by hand with
-      shift- or right-drag, two fingers, or the arrow keys.</li>
+    <li><b>The deep travels with you</b> &mdash; the deep is a cube that wraps on all six faces and is
+      always centred on the camera. Whatever drifts past its far side comes back on the opposite side as
+      fresh primordial soup, always out of sight, so wherever a form takes you there is new water ahead.
+      Drift by hand with shift- or right-drag, two fingers, or the arrow keys.</li>
+    <li><b>Feed</b> &mdash; <code>g</code> drops a portion of food in a shell around the form you follow;
+      in <b>Feed</b> mode the mouse strews it anywhere. Pick one species under <i>food</i>, or a mix. Food
+      is never made: particles far out of sight are fetched and set down at rest, so the count stays the
+      same.</li>
+    <li><b>Travel</b> &mdash; <code>t</code> takes the form you follow to a new world: new rules from a new
+      seed, and fresh soup all around a clear zone. Among its own particles the form keeps the rules of
+      its old world, and its colours. How guests and locals treat each other, the <i>meeting</i>, is
+      rolled from the world's own generator; <b>Meeting</b> rolls another. The soup is the locals', so the
+      guests are never renewed: the form survives only by holding together or taking in locals. Travel on,
+      and every species it then holds goes along (up to 8 guest species next to up to 8 local ones).</li>
+  </ul>
+  <h3>Rewind and the life story</h3>
+  <ul>
+    <li><b>Rewind</b> &mdash; the last minute is kept. Pause (space) and drag the timeline back to look at
+      the past; you can orbit, zoom and drift while you look. Press play and time flows on from that
+      moment. An untouched world replays exactly as before, because every random choice comes from the
+      world's own generator, even Evolve's. Touch anything in the past &mdash; follow, tow, feed, stir,
+      change a rule &mdash; and history takes another course from there.</li>
+    <li><b>Life story</b> &mdash; while you follow a form, a card tells its life: its age, its size over
+      time in the colours of its species, how much of it is still the form you picked, and what happens to
+      it, recognised as it happens: brushing past other forms, merging, splitting, being swallowed by a
+      larger mass, meals (and, five seconds on, how much of a meal it took in), voyages, and the end.
+      Rewind, and the story winds back with you.</li>
   </ul>
   <h3>How the depth is drawn</h3>
   <ul>
@@ -191,12 +272,14 @@
   soft pentatonic melody, busier and brighter when the swarm is restless, sparse and low when it
   settles.</p>
   <h3>Keyboard</h3>
-  <p><code>space</code> pause &middot; <code>r</code> randomize &middot; <code>m</code> mutate &middot;
-  <code>e</code> evolve &middot; <code>p</code> palette &middot; <code>a</code> sound &middot;
-  <code>n</code> respawn &middot; <code>c</code> orbit / push / pull &middot; <code>f</code> follow / let go
-  &middot; <code>o</code> auto-orbit &middot; <code>0</code> reset view &middot; arrows drift &middot;
-  <code>shift</code> + arrows tow &middot; <code>s</code> save PNG &middot; <code>h</code> hide panel
-  &middot; <code>i</code> this panel</p>
+  <p><code>space</code> pause / play &middot; <code>,</code> <code>.</code> step through the past
+  (<code>shift</code> for 2 s) &middot; <code>l</code> back to live &middot; <code>r</code> randomize
+  &middot; <code>m</code> mutate &middot; <code>e</code> evolve &middot; <code>p</code> palette &middot;
+  <code>a</code> sound &middot; <code>n</code> respawn &middot; <code>c</code> orbit / push / pull / feed
+  &middot; <code>f</code> follow / let go &middot; <code>g</code> feed &middot; <code>t</code> travel
+  &middot; <code>j</code> life story &middot; <code>o</code> auto-orbit &middot; <code>0</code> reset view
+  &middot; arrows drift &middot; <code>shift</code> + arrows tow &middot; <code>s</code> save PNG &middot;
+  <code>h</code> hide panel &middot; <code>i</code> this panel</p>
   <p class="cr">A single self-contained HTML file &middot; no libraries, no network, no assets.
   A 3D spatial-hash simulation on the CPU at 60 steps a second, drawn with WebGL2 (sphere impostors,
   depth sorting, fog, depth of field, HDR bloom), with a Canvas fallback. Built with Claude.</p>
@@ -216,12 +299,21 @@ const R0=91.2;                    // the interaction radius at the default slide
 const NMOTE=480;                  // marine snow: motes for parallax only, no physics
 const CAP=1500,MINBODY=8;         // the largest form that can be followed, and the smallest
 const LINKF=0.42;                 // particles closer than this many interaction radii belong to one form
+const MAXK=16;                    // up to 8 local species, and up to 8 guest species after a voyage
+const SPS=60,FRAME=12,EXACT=60,HSTEPS=60*SPS;   // 60 steps a second; a picture every 0.2 s, the exact state every second; the last minute kept
 
-const P={n:COARSE?2600:4600,k:6,rN:0.12,force:11,fhl:0.04,beta:0.3,dt:0.02,trail:0.35,fog:0.55,dof:0.5,glow:0.7,paused:0};
+const P={n:COARSE?2600:4600,k:6,rN:0.12,force:11,fhl:0.04,beta:0.3,dt:0.02,trail:0.35,fog:0.55,dof:0.5,glow:0.7};
 const DEF=Object.assign({},P);
 let RM=R0;
 function setR(){RM=R0*P.rN/0.12;}
 const wr=d=>d-L*Math.round(d/L);  // minimum image
+
+// The world's own random generator. Its state is part of every snapshot, and the step draws on nothing
+// else, so an untouched replay is exact.
+let rng=1;
+function rnd(){const a=rng=(rng+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}
+const rand32=()=>(Math.random()*4294967296)>>>0;
 
 // Particle state. Every step the particles are counting-sorted by grid cell (each cell's neighbours side
 // by side in memory), so an index means nothing from one step to the next: ID holds each particle's
@@ -230,13 +322,31 @@ let n=0,X,Y,Z,VX,VY,VZ,T,ID,X2,Y2,Z2,VX2,VY2,VZ2,T2,ID2,CI,CEL,INV,AFF,stamp,que
 let cStart=new Int32Array(1),cFill=new Int32Array(1);
 let G=3,CSZ=1,G3=27,gridOK=false,gen=0,bfsTrunc=false,stepN=0;
 const nbA=new Int32Array(27),nbB=new Int32Array(27),shX=new Float32Array(27),shY=new Float32Array(27),shZ=new Float32Array(27);
-const mat=new Float32Array(64);   // up to 8x8, stride = P.k
 const MX=new Float32Array(NMOTE),MY=new Float32Array(NMOTE),MZ=new Float32Array(NMOTE);
 const mouse={x:0,y:0,act:false,mode:0,R:150,S:9,wx:0,wy:0,wz:0};
 const fol=new Int32Array(CAP),folW=new Float32Array(CAP),folTmp=new Int32Array(CAP);
 let folN=0,lost=false,hover=null;
 const tow={on:false,list:new Int32Array(CAP),n:0,sx:0,sy:0,ox:0,oy:0,oz:0};
 const keyTow={x:0,y:0};
+let mode="live",view=0,touched=false,recording=true;   // live, or looking at the past on the timeline
+const rOff={x:0,y:0,z:0};                              // looking around in the past moves the view only
+
+// ---- rules: the matrix (stride nk()), every species' hue, the laws of the sliders ----
+// Species 0..k-1 are the world's own; after a voyage, species k..k+gk-1 are the guests. Each change
+// makes a new, frozen record of all rules, which snapshots and pictures point to.
+const mat=new Float32Array(MAXK*MAXK);
+let gk=0,hue=[],seed=0,custom=false,evo=false,RULES=null;
+const nk=()=>P.k+gk;
+const homeHue=k=>Array.from({length:k},(_,i)=>i/k);
+function rulesChanged(){
+  RULES=Object.freeze({m:mat.slice(),gk,hue,rN:P.rN,force:P.force,fhl:P.fhl,beta:P.beta,dt:P.dt,seed,custom,evo});
+}
+function applyRules(r){   // back to the rules of a moment in the past
+  mat.set(r.m);const re=gk!==r.gk||hue!==r.hue;gk=r.gk;hue=r.hue;
+  P.rN=r.rN;P.force=r.force;P.fhl=r.fhl;P.beta=r.beta;P.dt=r.dt;setR();
+  seed=r.seed;custom=r.custom;evo=r.evo;RULES=r;
+  if(re){buildColors();buildFood();}
+}
 
 // ---- camera: circles a centre that glides after the form you follow; the world travels with it ----
 const FOV=52*Math.PI/180;
@@ -246,7 +356,7 @@ const cam={yaw:CAM0.yaw,pitch:CAM0.pitch,dist:CAM0.dist,tdist:CAM0.dist,vyaw:0,v
   trX:0,trY:0,trZ:0,    // a tight tracker on the followed form
   cvx:0,cvy:0,cvz:0,fvx:0,fvy:0,fvz:0,   // the centre's own velocity, and the tracker's, smoothed
   lx:0,ly:0,lz:0,       // the view leans toward the form when you are close in
-  vx:0,vy:0,vz:0,       // the centre of the view (and of the orbit): the world's centre plus the lean
+  vx:0,vy:0,vz:0,       // the centre of the view (and of the orbit)
   focus:CAM0.dist,
   ox:0,oy:0,oz:0,fx:0,fy:0,fz:0,rx:0,rz:0,ux:0,uy:0,uz:0};
 function camBasis(){
@@ -259,7 +369,9 @@ function camBasis(){
 function shiftCentre(ax,ay,az){cam.tx+=ax;cam.ty+=ay;cam.tz+=az;cam.trX+=ax;cam.trY+=ay;cam.trZ+=az;
   cam.vx+=ax;cam.vy+=ay;cam.vz+=az;}
 
-function spawn(){
+// display copies (by id) and the picking grid's arrays, sized with the world
+let DX,DY,DZ,DVX,DVY,DVZ,DT,pOrder,pCel,pStamp,pQueue,pFill=new Int32Array(1),pStart=new Int32Array(1);
+function alloc(){
   n=P.n;
   X=new Float32Array(n);Y=new Float32Array(n);Z=new Float32Array(n);
   VX=new Float32Array(n);VY=new Float32Array(n);VZ=new Float32Array(n);T=new Uint8Array(n);ID=new Int32Array(n);
@@ -267,82 +379,125 @@ function spawn(){
   VX2=new Float32Array(n);VY2=new Float32Array(n);VZ2=new Float32Array(n);T2=new Uint8Array(n);ID2=new Int32Array(n);
   CI=new Int32Array(n);CEL=new Int32Array(n);INV=new Int32Array(n);AFF=new Float32Array(n);
   stamp=new Int32Array(n);queue=new Int32Array(n);gen=0;
-  for(let i=0;i<n;i++){X[i]=cam.tx+(Math.random()-.5)*L;Y[i]=cam.ty+(Math.random()-.5)*L;Z[i]=cam.tz+(Math.random()-.5)*L;
-    T[i]=(Math.random()*P.k)|0;ID[i]=i;INV[i]=i;}
-  folN=0;tow.on=false;hover=null;gridOK=false;
+  DX=new Float32Array(n);DY=new Float32Array(n);DZ=new Float32Array(n);
+  DVX=new Float32Array(n);DVY=new Float32Array(n);DVZ=new Float32Array(n);DT=new Uint8Array(n);
+  pOrder=new Int32Array(n);pCel=new Int32Array(n);pStamp=new Int32Array(n);pQueue=new Int32Array(n);
 }
+// fresh soup through the whole cube around the centre, from a fresh seed of the world's generator
+function scatter(){
+  rng=rand32()|0;const k=P.k;
+  for(let i=0;i<n;i++){X[i]=cam.tx+(rnd()-.5)*L;Y[i]=cam.ty+(rnd()-.5)*L;Z[i]=cam.tz+(rnd()-.5)*L;
+    VX[i]=VY[i]=VZ[i]=0;T[i]=(rnd()*k)|0;ID[i]=i;INV[i]=i;}
+  AFF.fill(0);folN=0;tow.on=false;hover=null;gridOK=false;
+}
+// a whole new world (another particle count or number of species): the timeline starts over
+function newWorld(){
+  alloc();scatter();stepN=0;LIFE=null;lifeHidden=false;mode="live";view=0;rOff.x=rOff.y=rOff.z=0;
+  rulesChanged();resetHistory();
+}
+// N: fresh soup, rules kept; part of the timeline (fresh soup is the world's own: guests go)
+function respawn(){touch();if(gk)dropGuests();scatter();msg("Fresh soup.");}
 for(let i=0;i<NMOTE;i++){MX[i]=Math.random()*L;MY[i]=Math.random()*L;MZ[i]=Math.random()*L;}
 
-// ---- palettes: [hue, saturation, lightness] ----
+// ---- palettes: [hue, saturation, lightness] for a hue position 0..1 ----
 const pals=[
-  (i,k)=>[i/k*360,95,60],              // spectrum
-  (i,k)=>[i/k*72,100,50+i/k*16],       // fire
-  (i,k)=>[170+i/k*130,90,62],          // ice
-  (i,k)=>[i/k*330,82,73],              // candy
-  (i,k)=>[155+i/k*45,22,38+i/k*48]     // mono
+  h=>[h*360,95,60],              // spectrum
+  h=>[h*72,100,50+h*16],         // fire
+  h=>[170+h*130,90,62],          // ice
+  h=>[h*330,82,73],              // candy
+  h=>[155+h*45,22,38+h*48]       // mono
 ];
 let pal=0,cols_=[];
-const colRgb=new Float32Array(27);
 function hsl2rgb(h,s,l){s/=100;l/=100;const a=s*Math.min(l,1-l),
   f=m=>{const k=(m+h/30)%12;return l-a*Math.max(-1,Math.min(k-3,9-k,1));};return [f(0),f(8),f(4)];}
-function buildColors(){
-  cols_=[];colRgb.fill(0);
-  for(let i=0;i<P.k;i++){const c=pals[pal](i,P.k);cols_.push("hsl("+(c[0]|0)+","+c[1]+"%,"+(c[2]|0)+"%)");
-    const r=hsl2rgb(c[0],c[1],c[2]);colRgb[i*3]=r[0];colRgb[i*3+1]=r[1];colRgb[i*3+2]=r[2];}
-  colRgb[24]=0.62;colRgb[25]=0.68;colRgb[26]=0.95;   // the motes: a pale, cold blue
-  if(R2D)R2D.sprites();
+// the colours of a hue map in the current palette, css and rgb (the motes' pale blue last)
+const colCache=new WeakMap();
+function colsOf(hu){
+  let c=colCache.get(hu);
+  if(!c||c.pal!==pal){
+    const rgb=new Float32Array(3*(MAXK+1)),css=[];
+    hu.forEach((h,i)=>{const p=pals[pal](h);css.push("hsl("+(p[0]|0)+","+p[1]+"%,"+(p[2]|0)+"%)");
+      const r=hsl2rgb(p[0],p[1],p[2]);rgb[i*3]=r[0];rgb[i*3+1]=r[1];rgb[i*3+2]=r[2];});
+    rgb[MAXK*3]=0.62;rgb[MAXK*3+1]=0.68;rgb[MAXK*3+2]=0.95;
+    c={pal,css,rgb};colCache.set(hu,c);
+  }
+  return c;
 }
+let colRgb=new Float32Array(3*(MAXK+1));   // what the renderers draw with: the colours of the moment on screen
+function buildColors(){if(hue.length!==nk())hue=homeHue(P.k);cols_=colsOf(hue).css;}
 
 // ---- seeds: the same generator as Primordium and Navis, so their seeds give the same rules ----
-let seed=0;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
   t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-function showSeed(){$("seedIn").value=seed.toString(36);}
-function genSeed(s){seed=s>>>0;const r=mulberry32(seed||1);
-  for(let i=0;i<P.k;i++)for(let j=0;j<P.k;j++)mat[i*P.k+j]=r()*2-1;buildMx();showSeed();}
-function randMat(){genSeed((Math.random()*4294967296)>>>0);}
-function mutate(amt){for(let i=0,M=P.k*P.k;i<M;i++){const v=mat[i]+(Math.random()*2-1)*amt;
-  mat[i]=v<-1?-1:v>1?1:v;}buildMx();$("seedIn").value="custom";}
-
-// ---- interaction matrix editor ----
-const mx=$("mx");
-function colorCell(d){
-  const v=mat[(+d.dataset.i)*P.k+(+d.dataset.j)],a=(0.1+0.9*Math.abs(v)).toFixed(2);
-  d.style.background=v>=0?"rgba(60,232,170,"+a+")":"rgba(244,72,96,"+a+")";
+function genSeed(s){   // the world's own block of rules only
+  seed=s>>>0;custom=false;const r=mulberry32(seed||1),k=P.k,K=nk();
+  for(let i=0;i<k;i++)for(let j=0;j<k;j++)mat[i*K+j]=r()*2-1;
+  rulesChanged();
 }
-function buildMx(){
-  mx.style.gridTemplateColumns="repeat("+P.k+",1fr)";
-  mx.innerHTML="";
-  for(let i=0;i<P.k;i++)for(let j=0;j<P.k;j++){
-    const d=document.createElement("div");
-    d.dataset.i=i;d.dataset.j=j;
-    d.style.borderLeft="2px solid "+cols_[i];
-    d.style.borderTop="2px solid "+cols_[j];
-    colorCell(d);mx.appendChild(d);
+function mutate(amt,rf){
+  for(let i=0,M=nk()*nk();i<M;i++){const v=mat[i]+(rf()*2-1)*amt;mat[i]=v<-1?-1:v>1?1:v;}
+  custom=true;rulesChanged();
+}
+function preset(p){
+  if(p==="random"){genSeed(rand32());return;}
+  const k=P.k,K=nk();
+  for(let i=0;i<k;i++)for(let j=0;j<k;j++){
+    let v=0;
+    if(p==="cells")  v=i===j?1:-0.35;
+    else if(p==="gas")v=i===j?-0.1:-(0.3+Math.random()*0.6);
+    else if(p==="chase")v=j===(i+1)%k?1:i===j?-0.15:-0.25;
+    else if(p==="snakes")v=i===j?0.55:j===(i+1)%k?0.45:i===(j+1)%k?-0.45:-0.1;
+    mat[i*K+j]=v;
   }
+  custom=true;rulesChanged();
 }
-let mdrag=null;
+// no guests left: back to the world's own block of rules (stride P.k), its colours kept
+function dropGuests(){
+  const k=P.k,K=nk(),m=mat.slice(0,K*K);mat.fill(0);
+  for(let i=0;i<k;i++)for(let j=0;j<k;j++)mat[i*k+j]=m[i*K+j];
+  gk=0;hue=hue.slice(0,k);buildColors();rulesChanged();buildMx();buildFood();
+}
+
+// ---- interaction matrix editor (it shows the rules of the moment on screen) ----
+const mx=$("mx");let mxK=0,mxHue=null,mdrag=null;
+const spName=t=>t<P.k?"species "+(t+1):"guest species "+(t-P.k+1);
+function buildMx(K,hu){
+  K=K||nk();hu=hu||hue;mxK=K;mxHue=hu;const cs=colsOf(hu).css,h=P.k,g=K-h,gap=g?" 4px repeat("+g+",1fr)":"";
+  // with guests, a narrow gap parts the blocks: the locals, the guests' own rules, the meeting
+  mx.style.gridTemplateColumns="repeat("+Math.min(h,K)+",1fr)"+gap;
+  mx.style.gridTemplateRows=g?"repeat("+h+",auto)"+gap.replace("1fr","auto"):"";
+  mx.innerHTML="";$("mxNote").hidden=!g;
+  for(let i=0;i<K;i++)for(let j=0;j<K;j++){
+    const d=document.createElement("div");d.dataset.i=i;d.dataset.j=j;
+    if(g){d.style.gridColumn=String(j<h?j+1:j+2);d.style.gridRow=String(i<h?i+1:i+2);}
+    d.style.borderLeft="2px solid "+cs[i];d.style.borderTop="2px solid "+cs[j];
+    d.title=spName(i)+" toward "+spName(j);mx.appendChild(d);
+  }
+  uiRules=null;
+}
+function paintMx(M){
+  const K=mxK;
+  for(const d of mx.children){const v=M[(+d.dataset.i)*K+(+d.dataset.j)],a=(0.1+0.9*Math.abs(v)).toFixed(2);
+    d.style.background=v>=0?"rgba(60,232,170,"+a+")":"rgba(244,72,96,"+a+")";}
+}
+function setCell(i,j,v){mat[i*nk()+j]=v<-1?-1:v>1?1:v;custom=true;rulesChanged();}
 mx.addEventListener("pointerdown",e=>{
-  const d=e.target.closest("div");if(!d||d===mx)return;
-  mdrag={d,i:+d.dataset.i,j:+d.dataset.j,y:e.clientY,v:mat[(+d.dataset.i)*P.k+(+d.dataset.j)]};
-  mx.setPointerCapture(e.pointerId);e.preventDefault();
+  const d=e.target.closest("#mx>div");if(!d)return;
+  touch();const i=+d.dataset.i,j=+d.dataset.j;if(i>=nk()||j>=nk())return;
+  mdrag={i,j,y:e.clientY,v:mat[i*nk()+j]};mx.setPointerCapture(e.pointerId);e.preventDefault();
 });
-mx.addEventListener("pointermove",e=>{
-  if(!mdrag)return;
-  let v=mdrag.v-(e.clientY-mdrag.y)/120;v=v<-1?-1:v>1?1:v;
-  mat[mdrag.i*P.k+mdrag.j]=v;colorCell(mdrag.d);$("seedIn").value="custom";
-});
+mx.addEventListener("pointermove",e=>{if(mdrag)setCell(mdrag.i,mdrag.j,mdrag.v-(e.clientY-mdrag.y)/120);});
 mx.addEventListener("pointerup",()=>{mdrag=null;});
 
-// ---- sliders (generated) ----
+// ---- sliders (generated); the rule ones are part of the timeline ----
 const defs=[
-  {k:"n",    t:"particles",mn:500, mx:COARSE?4000:8000,st:100,g:()=>P.n,s:v=>{P.n=+v;spawn();}, f:v=>v|0},
+  {k:"n",    t:"particles",mn:500, mx:COARSE?4000:8000,st:100,g:()=>P.n,s:v=>{P.n=+v;newWorld();}, f:v=>v|0},
   {k:"k",    t:"species",  mn:2,   mx:8,   st:1,    g:()=>P.k,    s:v=>{P.k=+v;onK();},   f:v=>v|0},
-  {k:"rN",   t:"radius",   mn:0.06,mx:0.3, st:0.005,g:()=>P.rN,   s:v=>{P.rN=+v;setR();}, f:v=>Math.round(v*100)+"%"},
-  {k:"force",t:"force",    mn:1,   mx:40,  st:1,    g:()=>P.force,s:v=>{P.force=+v;},     f:v=>v|0},
-  {k:"fhl",  t:"glide",    mn:0.01,mx:0.2, st:0.005,g:()=>P.fhl,  s:v=>{P.fhl=+v;},       f:v=>(+v).toFixed(2)},
-  {k:"beta", t:"core",     mn:0.05,mx:0.5, st:0.01, g:()=>P.beta, s:v=>{P.beta=+v;},      f:v=>(+v).toFixed(2)},
-  {k:"dt",   t:"speed",    mn:0.004,mx:0.05,st:0.002,g:()=>P.dt,  s:v=>{P.dt=+v;},        f:v=>(+v).toFixed(3)},
+  {k:"rN",   t:"radius",   mn:0.06,mx:0.3, st:0.005,g:()=>P.rN,   s:v=>{P.rN=+v;setR();}, f:v=>Math.round(v*100)+"%",rule:1},
+  {k:"force",t:"force",    mn:1,   mx:40,  st:1,    g:()=>P.force,s:v=>{P.force=+v;},     f:v=>v|0,rule:1},
+  {k:"fhl",  t:"glide",    mn:0.01,mx:0.2, st:0.005,g:()=>P.fhl,  s:v=>{P.fhl=+v;},       f:v=>(+v).toFixed(2),rule:1},
+  {k:"beta", t:"core",     mn:0.05,mx:0.5, st:0.01, g:()=>P.beta, s:v=>{P.beta=+v;},      f:v=>(+v).toFixed(2),rule:1},
+  {k:"dt",   t:"speed",    mn:0.004,mx:0.05,st:0.002,g:()=>P.dt,  s:v=>{P.dt=+v;},        f:v=>(+v).toFixed(3),rule:1},
   {k:"trail",t:"streaks",  mn:0,   mx:1,   st:0.01, g:()=>P.trail,s:v=>{P.trail=+v;},     f:v=>(+v<=0?"off":(+v).toFixed(2))}
 ];
 const lensDefs=[
@@ -357,34 +512,23 @@ function mkSliders(list,host){list.forEach(d=>{
   const val=document.createElement("b");val.textContent=d.f(d.g());
   const inp=document.createElement("input");inp.type="range";inp.min=d.mn;inp.max=d.mx;inp.step=d.st;inp.value=d.g();
   inp.setAttribute("aria-label",d.t);
-  inp.addEventListener("input",()=>{d.s(inp.value);val.textContent=d.f(d.g());});
+  inp.addEventListener("input",()=>applySlider(d,inp.value));
   lab.appendChild(nm);lab.appendChild(val);host.appendChild(lab);host.appendChild(inp);
   rngs[d.k]={inp,val,d};
 });}
 mkSliders(defs,$("ctrls"));mkSliders(lensDefs,$("lens"));
-function applySlider(d,v){d.s(""+v);const r=rngs[d.k];r.inp.value=v;r.val.textContent=d.f(d.g());}
+function applySlider(d,v){
+  if(d.rule)touch();
+  d.s(""+v);const r=rngs[d.k];r.inp.value=v;r.val.textContent=d.f(d.g());
+  if(d.rule)rulesChanged();
+}
 function randSettings(){defs.forEach(d=>applySlider(d,Math.round((d.mn+Math.random()*(d.mx-d.mn))/d.st)*d.st));}
 function resetSettings(){defs.concat(lensDefs).forEach(d=>applySlider(d,DEF[d.k]));}
-function onK(){buildColors();genSeed(seed);spawn();}
-
-// ---- presets ----
-function preset(p){
-  if(p==="random"){randMat();return;}
-  const k=P.k;
-  for(let i=0;i<k;i++)for(let j=0;j<k;j++){
-    let v=0;
-    if(p==="cells")  v=i===j?1:-0.35;
-    else if(p==="gas")v=i===j?-0.1:-(0.3+Math.random()*0.6);
-    else if(p==="chase")v=j===(i+1)%k?1:i===j?-0.15:-0.25;
-    else if(p==="snakes")v=i===j?0.55:j===(i+1)%k?0.45:i===(j+1)%k?-0.45:-0.1;
-    mat[i*k+j]=v;
-  }
-  buildMx();$("seedIn").value="custom";
-}
+function onK(){gk=0;hue=homeHue(P.k);buildColors();genSeed(seed);newWorld();buildMx();buildFood();}
 
 // ---- travel: the world is centred on the camera ----
 // Whatever drifts past the far side of the cube comes back on the opposite side as fresh primordial
-// soup (a new species, at rest), always out of sight: the ball you see ends before the seam.
+// soup (a new local species, at rest), always out of sight: the ball you see ends before the seam.
 function renew(){
   if(!n)return;
   if(Math.abs(cam.tx)>4*L||Math.abs(cam.ty)>4*L||Math.abs(cam.tz)>4*L){   // keep coordinates small; whole periods change nothing
@@ -395,26 +539,28 @@ function renew(){
   const tx=cam.tx,ty=cam.ty,tz=cam.tz,k=P.k;let c=0;
   for(let i=0;i<n;i++){
     const kx=Math.floor((X[i]-tx)/L+.5),ky=Math.floor((Y[i]-ty)/L+.5),kz=Math.floor((Z[i]-tz)/L+.5);
-    if(kx|ky|kz){X[i]-=kx*L;Y[i]-=ky*L;Z[i]-=kz*L;T[i]=(Math.random()*k)|0;VX[i]=0;VY[i]=0;VZ[i]=0;AFF[ID[i]]=0;c++;}
+    if(kx|ky|kz){X[i]-=kx*L;Y[i]-=ky*L;Z[i]-=kz*L;T[i]=(rnd()*k)|0;VX[i]=0;VY[i]=0;VZ[i]=0;AFF[ID[i]]=0;c++;}
   }
   if(c)gridOK=false;
 }
 
 // ---- the spatial hash: cells at least as wide as the radius, laid over the cube around the centre ----
+// The particles are placed in id order within each cell, so the order (and with it every sum of forces)
+// depends on the state alone, never on how the arrays happened to lie: replays are exact.
 function buildGrid(){
   G=Math.max(3,Math.floor(L/RM));CSZ=L/G;G3=G*G*G;
   const ox=cam.tx-HL,oy=cam.ty-HL,oz=cam.tz-HL,ic=1/CSZ;
   if(cStart.length<G3+1){cStart=new Int32Array(G3+1);cFill=new Int32Array(G3);}
   cStart.fill(0,0,G3+1);
-  for(let i=0;i<n;i++){
+  for(let id=0;id<n;id++){const i=INV[id];
     let cx=((X[i]-ox)*ic)|0;if(cx>=G)cx=G-1;else if(cx<0)cx=0;
     let cy=((Y[i]-oy)*ic)|0;if(cy>=G)cy=G-1;else if(cy<0)cy=0;
     let cz=((Z[i]-oz)*ic)|0;if(cz>=G)cz=G-1;else if(cz<0)cz=0;
-    const c=(cz*G+cy)*G+cx;CI[i]=c;cStart[c+1]++;
+    const c=(cz*G+cy)*G+cx;CI[id]=c;cStart[c+1]++;
   }
   for(let c=0;c<G3;c++){cStart[c+1]+=cStart[c];cFill[c]=cStart[c];}
-  for(let i=0;i<n;i++){const c=CI[i],d=cFill[c]++;   // counting sort: each cell's particles side by side in memory
-    X2[d]=X[i];Y2[d]=Y[i];Z2[d]=Z[i];VX2[d]=VX[i];VY2[d]=VY[i];VZ2[d]=VZ[i];T2[d]=T[i];ID2[d]=ID[i];CEL[d]=c;}
+  for(let id=0;id<n;id++){const i=INV[id],c=CI[id],d=cFill[c]++;   // counting sort: each cell's particles side by side
+    X2[d]=X[i];Y2[d]=Y[i];Z2[d]=Z[i];VX2[d]=VX[i];VY2[d]=VY[i];VZ2[d]=VZ[i];T2[d]=T[i];ID2[d]=id;CEL[d]=c;}
   let t;t=X;X=X2;X2=t;t=Y;Y=Y2;Y2=t;t=Z;Z=Z2;Z2=t;t=VX;VX=VX2;VX2=t;t=VY;VY=VY2;VY2=t;t=VZ;VZ=VZ2;VZ2=t;
   t=T;T=T2;T2=t;t=ID;ID=ID2;ID2=t;
   for(let d=0;d<n;d++)INV[ID[d]]=d;
@@ -434,15 +580,15 @@ function neighbours(c){
 // ---- simulation: Primordium's step, in three dimensions ----
 function step(){
   renew();buildGrid();
-  const ff=Math.pow(0.5,P.dt/P.fhl),r2=RM*RM,dt=P.dt;
-  const fpf=RM*P.force*dt,k=P.k,beta=P.beta,ib=1/(1-beta),ir=1/RM;
+  const ff=Math.pow(0.5,P.dt/P.fhl),r2=RM*RM,dt=P.dt,K=nk();
+  const fpf=RM*P.force*dt,beta=P.beta,ib=1/(1-beta),ir=1/RM;
   const ma=mouse.act,mR=mouse.R*RM/R0,mS=mouse.S*mouse.mode,mwx=mouse.wx,mwy=mouse.wy,mwz=mouse.wz;
   for(let c=0;c<G3;c++){
     const s0=cStart[c],e0=cStart[c+1];
     if(s0===e0)continue;
     const m=neighbours(c);
     for(let i=s0;i<e0;i++){
-      const xi=X[i],yi=Y[i],zi=Z[i],ti=T[i]*k;let fx=0,fy=0,fz=0;
+      const xi=X[i],yi=Y[i],zi=Z[i],ti=T[i]*K;let fx=0,fy=0,fz=0;
       for(let q=0;q<m;q++){
         const ox=shX[q]-xi,oy=shY[q]-yi,oz=shZ[q]-zi;
         for(let j=nbA[q],b=nbB[q];j<b;j++){
@@ -462,16 +608,20 @@ function step(){
       VX[i]=nvx;VY[i]=nvy;VZ[i]=nvz;
     }
   }
-  if(tow.on)towPush();
+  if(ma)touched=true;
+  if(tow.on){towPush();touched=true;}
   else if((keyTow.x||keyTow.y)&&folN){   // shift + arrows: tow the form you follow
     const l=Math.hypot(keyTow.x,keyTow.y),v=3/dt,ax=keyTow.x/l,ay=-keyTow.y/l;
-    pushAcross(fol,folN,(cam.rx*ax+cam.ux*ay)*v,cam.uy*ay*v,(cam.rz*ax+cam.uz*ay)*v,0.3);
+    pushAcross(fol,folN,(cam.rx*ax+cam.ux*ay)*v,cam.uy*ay*v,(cam.rz*ax+cam.uz*ay)*v,0.3);touched=true;
   }
   for(let i=0;i<n;i++){X[i]+=VX[i]*dt;Y[i]+=VY[i]*dt;Z[i]+=VZ[i]*dt;}
   for(let i=0;i<NMOTE;i++){let y=MY[i]-0.05;if(y<0)y+=L;MY[i]=y;}   // the snow sinks, very slowly
   stepN++;
+  if(LIFE&&LIFE.end===null&&!folN)lifeEnd("let go");
   if(folN&&!tow.on&&stepN%15===0)refollow();
   cameraStep();
+  if(evo&&stepN%80===0)mutate(0.07,rnd);   // drawn from the world's own generator: replays exactly
+  record(false);
 }
 
 // ---- forms: particles closer than LINKF interaction radii, found by a search over the grid ----
@@ -538,8 +688,8 @@ function bond(hit){
   fol.set(hit.ids.subarray(0,hit.n));folW.fill(1,0,hit.n);folN=hit.n;
 }
 function refollow(){
-  const on=folN,A=AFF;let wt=0;
-  for(let q=0;q<on;q++)wt+=A[fol[q]];
+  const on=folN,A=AFF;let wt=0,prevCore=0;
+  for(let q=0;q<on;q++){const a=A[fol[q]];wt+=a;if(a>=CORE)prevCore++;}
   gen++;let qt=0,bA=0,bB=0,bSc=0,bT=false;
   for(let q=0;q<on;q++){
     const s=INV[fol[q]];if(stamp[s]===gen)continue;
@@ -552,24 +702,28 @@ function refollow(){
     // swallowed by a mass larger than a form can be: only particles bonded to the form stay in it
     for(let r=bA;r<bB&&k<CAP;r++){const i=queue[r],id=ID[i];if(big&&!(A[id]>0))continue;folTmp[k++]=id;stamp[i]=gen;}
   }
-  if(k<MINBODY){folN=0;lost=true;return;}
+  if(k<MINBODY){folN=0;lost=true;lifeEnd("dissolved");return;}
+  // what happened, for the life story: who arrived for the first time, and how much core was left behind
+  const newIds=[];for(let q=0;q<k;q++)if(!(A[folTmp[q]]>0))newIds.push(folTmp[q]);
+  let lostCore=0;for(let q=0;q<on;q++){const id=fol[q];if(stamp[INV[id]]!==gen&&A[id]>=CORE)lostCore++;}
   for(let i=0;i<n;i++){const id=ID[i];   // the bond grows inside the form and fades outside it
     if(stamp[i]===gen)A[id]=A[id]>0?Math.min(1,A[id]+W_GROW):W_NEW;
     else if(A[id]>0){A[id]*=W_FADE;if(A[id]<0.02)A[id]=0;}
   }
   fol.set(folTmp.subarray(0,k));for(let q=0;q<k;q++)folW[q]=A[folTmp[q]];folN=k;
+  lifeStep(prevCore,lostCore,newIds,big);
 }
-function coreSize(){let c=0;for(let q=0;q<folN;q++)if(folW[q]>=CORE)c++;return c;}
+function coreSize(w,cnt){let c=0;for(let q=0;q<cnt;q++)if(w[q]>=CORE)c++;return c;}
 
 // The centre glides after a followed form (Navis' calm camera, in three dimensions): a tight tracker
 // irons out the jumps of a changing membership, and the centre follows the tracker with a calm zone in
 // the middle, the form's velocity averaged over 0.4 s, speed changes eased, ever firmer as the form
-// nears CLIM, which it may never pass. All per step, 60 a second.
+// nears CLIM, which it may never pass. All per step, 60 a second, and part of every snapshot.
 const CH=1/60,CF=1-Math.exp(-CH/0.4),CLIM=2*R0,CK=0.45,CK2=0.18,CS0=0.3,CTA=0.12,CAD=0.85;
 function cameraStep(){
   if(!folN||tow.on){   // nothing to follow: glide to a stop
     const k=Math.exp(-CH/0.35);cam.cvx*=k;cam.cvy*=k;cam.cvz*=k;
-    shiftCentre(cam.cvx*CH,cam.cvy*CH,cam.cvz*CH);
+    cam.tx+=cam.cvx*CH;cam.ty+=cam.cvy*CH;cam.tz+=cam.cvz*CH;
     cam.trX=cam.tx;cam.trY=cam.ty;cam.trZ=cam.tz;cam.fvx=cam.cvx;cam.fvy=cam.cvy;cam.fvz=cam.cvz;
     return;
   }
@@ -582,9 +736,144 @@ function cameraStep(){
   const u=d>r0?((d-r0)/CK+Math.max(0,d-CS0*CLIM)/CK2)/d:0;
   const ka=1-Math.exp(-CH/(CTA*(1-CAD*s)));
   cam.cvx+=(cam.fvx+ex*u-cam.cvx)*ka;cam.cvy+=(cam.fvy+ey*u-cam.cvy)*ka;cam.cvz+=(cam.fvz+ez*u-cam.cvz)*ka;
-  cam.tx+=cam.cvx*CH;cam.ty+=cam.cvy*CH;cam.tz+=cam.cvz*CH;cam.vx+=cam.cvx*CH;cam.vy+=cam.cvy*CH;cam.vz+=cam.cvz*CH;
+  cam.tx+=cam.cvx*CH;cam.ty+=cam.cvy*CH;cam.tz+=cam.cvz*CH;
   const ex2=cam.trX-cam.tx,ey2=cam.trY-cam.ty,ez2=cam.trZ-cam.tz,d2=Math.hypot(ex2,ey2,ez2);
-  if(d2>CLIM){const f=(d2-CLIM)/d2;cam.tx+=ex2*f;cam.ty+=ey2*f;cam.tz+=ez2*f;cam.vx+=ex2*f;cam.vy+=ey2*f;cam.vz+=ez2*f;}
+  if(d2>CLIM){const f=(d2-CLIM)/d2;cam.tx+=ex2*f;cam.ty+=ey2*f;cam.tz+=ez2*f;}
+}
+
+// ---- history: pictures to look at, exact states to continue from ----
+// Every 0.2 s a picture: positions (by id, 16-bit, relative to the centre), species, the centre, the
+// followed form, the rules and how far the life story had come. Every second the exact state, and every
+// 0.2 s while you touch the world. To continue from a picture, the last exact state before it is
+// restored and the untouched steps in between are computed again, exactly.
+let frames=[],exacts=[];
+const QS=32767/(0.6*L),framePool=[],exactPool=[];
+function pushFrame(){
+  let f=framePool.pop();if(!f||f.n!==n)f={n,q:new Int16Array(3*n),t:new Uint8Array(n)};
+  const q=f.q,t=f.t,tx=cam.tx,ty=cam.ty,tz=cam.tz,lim=32767;
+  for(let d=0;d<n;d++){const id=ID[d],o=id*3;let a;
+    a=Math.round((X[d]-tx)*QS);q[o]=a>lim?lim:a<-lim?-lim:a;
+    a=Math.round((Y[d]-ty)*QS);q[o+1]=a>lim?lim:a<-lim?-lim:a;
+    a=Math.round((Z[d]-tz)*QS);q[o+2]=a>lim?lim:a<-lim?-lim:a;
+    t[id]=T[d];}
+  f.step=stepN;f.tx=tx;f.ty=ty;f.tz=tz;f.folN=folN;f.fol=fol.slice(0,folN);f.folW=folW.slice(0,folN);
+  f.rules=RULES;f.life=LIFE;if(LIFE){f.lifeS=LIFE.steps.length;f.lifeE=LIFE.events.length;f.lifeEnd=LIFE.end;}
+  frames.push(f);
+}
+function pushExact(){
+  let e=exactPool.pop();if(!e||e.n!==n)e={n,f:new Float32Array(6*n),t:new Uint8Array(n),id:new Int32Array(n),aff:new Float32Array(n)};
+  e.f.set(X,0);e.f.set(Y,n);e.f.set(Z,2*n);e.f.set(VX,3*n);e.f.set(VY,4*n);e.f.set(VZ,5*n);
+  e.t.set(T);e.id.set(ID);e.aff.set(AFF);
+  e.step=stepN;e.rng=rng;
+  e.cam=[cam.tx,cam.ty,cam.tz,cam.trX,cam.trY,cam.trZ,cam.cvx,cam.cvy,cam.cvz,cam.fvx,cam.fvy,cam.fvz];
+  e.folN=folN;e.fol=fol.slice(0,folN);e.folW=folW.slice(0,folN);e.rules=RULES;
+  e.life=LIFE;
+  if(LIFE){const Lf=LIFE;e.lifeS=Lf.steps.length;e.lifeE=Lf.events.length;e.lifeP=Lf.pending;e.lifeSp=Lf.splitP;
+    e.lifeBp=Lf.brushP;e.lifeMp=Lf.mealP;e.lifeEnd=Lf.end;e.lifeBig=Lf.big;e.lifeBl=Lf.bigLog;}
+  exacts.push(e);
+}
+function trimHistory(){
+  while(frames.length>1&&stepN-frames[0].step>HSTEPS)framePool.push(frames.shift());
+  const s0=frames[0].step;   // keep the last exact state at or before the oldest picture
+  while(exacts.length>1&&exacts[1].step<=s0)exactPool.push(exacts.shift());
+}
+function record(force){
+  if(!recording||(!force&&stepN%FRAME!==0))return;
+  if(force||touched||stepN%EXACT===0||!exacts.length){pushExact();touched=false;}
+  pushFrame();trimHistory();
+}
+function resetHistory(){
+  for(const f of frames)framePool.push(f);for(const e of exacts)exactPool.push(e);
+  frames=[];exacts=[];touched=false;record(true);
+}
+function restoreExact(e){
+  const f=e.f;
+  X.set(f.subarray(0,n));Y.set(f.subarray(n,2*n));Z.set(f.subarray(2*n,3*n));
+  VX.set(f.subarray(3*n,4*n));VY.set(f.subarray(4*n,5*n));VZ.set(f.subarray(5*n));
+  T.set(e.t);ID.set(e.id);AFF.set(e.aff);for(let d=0;d<n;d++)INV[ID[d]]=d;
+  rng=e.rng;stepN=e.step;const c=e.cam;
+  cam.tx=c[0];cam.ty=c[1];cam.tz=c[2];cam.trX=c[3];cam.trY=c[4];cam.trZ=c[5];
+  cam.cvx=c[6];cam.cvy=c[7];cam.cvz=c[8];cam.fvx=c[9];cam.fvy=c[10];cam.fvz=c[11];
+  fol.set(e.fol);folW.set(e.folW);folN=e.folN;
+  if(e.rules!==RULES)applyRules(e.rules);
+  LIFE=e.life;   // the story winds back to where it was
+  if(LIFE){const Lf=LIFE,m=e.lifeS;Lf.steps.length=Lf.core.length=Lf.own.length=Lf.mem.length=Lf.hue.length=m;Lf.spc.length=m*Lf.k;
+    Lf.events.length=e.lifeE;Lf.pending=e.lifeP;Lf.splitP=e.lifeSp;Lf.brushP=e.lifeBp;Lf.mealP=e.lifeMp;
+    Lf.end=e.lifeEnd;Lf.big=e.lifeBig;Lf.bigLog=e.lifeBl;}
+  gridOK=false;tow.on=false;mouse.act=false;keyTow.x=keyTow.y=0;
+}
+// leave the past and continue from the picture on screen (with a touch: from where you looked)
+function commit(fi,keepView){
+  fi=Math.max(0,Math.min(frames.length-1,fi));const f=frames[fi];
+  if(!(fi===frames.length-1&&f.step===stepN)){   // the newest picture is what the arrays still hold
+    let e=exacts[0];for(let i=exacts.length-1;i>=0;i--)if(exacts[i].step<=f.step){e=exacts[i];break;}
+    restoreExact(e);recording=false;
+    while(stepN<f.step)step();   // untouched steps: computed again exactly as they went
+    recording=true;lost=false;
+    while(frames.length>fi+1)framePool.push(frames.pop());   // the old future is gone
+    while(exacts.length>1&&exacts[exacts.length-1].step>f.step)exactPool.push(exacts.pop());
+  }
+  if(keepView&&(rOff.x||rOff.y||rOff.z)){shiftCentre(rOff.x,rOff.y,rOff.z);touched=true;}
+  rOff.x=rOff.y=rOff.z=0;mode="live";tow.on=false;
+}
+// changing anything while looking at the past continues history from that moment
+function live(){if(mode==="review")commit(Math.round(view),true);}
+function touch(){live();touched=true;}
+// pausing is looking at the newest moment of the timeline, so it is exact as well
+function enterReview(){
+  if(mode==="review")return;
+  const last=frames[frames.length-1];
+  if(last&&last.step===stepN&&touched)framePool.push(frames.pop());   // touched since that picture: take it again
+  if(!frames.length||frames[frames.length-1].step!==stepN)record(true);
+  mode="review";view=frames.length-1;rOff.x=rOff.y=rOff.z=0;
+  tow.on=false;mouse.act=false;feed.on=false;drag=null;setCursor();
+}
+const atEnd=()=>Math.round(view)>=frames.length-1;
+function goLive(){
+  if(mode!=="review")return;
+  if(atEnd()&&(rOff.x||rOff.y||rOff.z)){shiftCentre(rOff.x,rOff.y,rOff.z);folN=0;touched=true;}   // keep looking where you looked
+  rOff.x=rOff.y=rOff.z=0;mode="live";
+}
+function togglePlay(){if(mode==="live")enterReview();else if(atEnd())goLive();else commit(Math.round(view),false);}
+function stepTime(dv){if(frames.length<2)return;enterReview();view=Math.max(0,Math.min(frames.length-1,Math.round(view)+dv));}
+
+// ---- what is on screen: the live world, or a moment of the past (by id, interpolated) ----
+const D={tx:0,ty:0,tz:0,fol:null,folW:null,folN:0,hue:null,K:0,rules:null,life:null,lifeS:0,lifeE:0,lifeEnd:null,step:0};
+function displayState(){
+  if(mode==="live"){
+    for(let d=0;d<n;d++){const id=ID[d];DX[id]=X[d];DY[id]=Y[d];DZ[id]=Z[d];DVX[id]=VX[d];DVY[id]=VY[d];DVZ[id]=VZ[d];DT[id]=T[d];}
+    D.tx=cam.tx;D.ty=cam.ty;D.tz=cam.tz;D.fol=fol;D.folW=folW;D.folN=folN;D.hue=hue;D.K=nk();D.rules=RULES;D.step=stepN;
+    D.life=LIFE;if(LIFE){D.lifeS=LIFE.steps.length;D.lifeE=LIFE.events.length;D.lifeEnd=LIFE.end;}
+    return;
+  }
+  const v=Math.max(0,Math.min(frames.length-1,view)),i0=Math.floor(v),i1=Math.min(frames.length-1,i0+1),a=i1>i0?v-i0:0;
+  const f0=frames[i0],f1=frames[i1],q0=f0.q,q1=f1.q,t0=f0.t,t1=f1.t,iq=1/QS;
+  const ctx=wr(f1.tx-f0.tx),cty=wr(f1.ty-f0.ty),ctz=wr(f1.tz-f0.tz);
+  D.tx=f0.tx+ctx*a;D.ty=f0.ty+cty*a;D.tz=f0.tz+ctz*a;
+  const ax=-ctx*a,ay=-cty*a,az=-ctz*a,bx=ctx*(1-a),by=cty*(1-a),bz=ctz*(1-a);   // each picture's centre, from the one shown
+  const vs=1/(Math.max(1,f1.step-f0.step)*P.dt),near=a<0.5,lim=0.25*HL*HL;
+  for(let id=0;id<n;id++){const o=id*3;
+    const x0=q0[o]*iq+ax,y0=q0[o+1]*iq+ay,z0=q0[o+2]*iq+az,x1=q1[o]*iq+bx,y1=q1[o+1]*iq+by,z1=q1[o+2]*iq+bz;
+    const dx=x1-x0,dy=y1-y0,dz=z1-z0;
+    if(dx*dx+dy*dy+dz*dz>lim){   // renewed in between: no gliding across the deep
+      if(near){DX[id]=D.tx+x0;DY[id]=D.ty+y0;DZ[id]=D.tz+z0;DT[id]=t0[id];}
+      else{DX[id]=D.tx+x1;DY[id]=D.ty+y1;DZ[id]=D.tz+z1;DT[id]=t1[id];}
+      DVX[id]=DVY[id]=DVZ[id]=0;
+    }else{
+      DX[id]=D.tx+x0+dx*a;DY[id]=D.ty+y0+dy*a;DZ[id]=D.tz+z0+dz*a;
+      DVX[id]=dx*vs;DVY[id]=dy*vs;DVZ[id]=dz*vs;DT[id]=near?t0[id]:t1[id];
+    }
+  }
+  const fn=near?f0:f1;
+  D.fol=fn.fol;D.folW=fn.folW;D.folN=fn.folN;D.rules=fn.rules;D.hue=fn.rules.hue;D.K=P.k+fn.rules.gk;
+  D.step=Math.round(f0.step+(f1.step-f0.step)*a);
+  D.life=fn.life;if(fn.life){D.lifeS=fn.lifeS;D.lifeE=fn.lifeE;D.lifeEnd=fn.lifeEnd;}
+}
+// the centroid of a list of ids in what is on screen
+function bodyD(list,cnt,w){
+  const r0=list[0],rx=DX[r0],ry=DY[r0],rz=DZ[r0];let sx=0,sy=0,sz=0,sw=0;
+  for(let q=0;q<cnt;q++){const i=list[q],a=w?w[q]:1;sx+=wr(DX[i]-rx)*a;sy+=wr(DY[i]-ry)*a;sz+=wr(DZ[i]-rz)*a;sw+=a;}
+  if(!(sw>0))sw=1;B.x=rx+sx/sw;B.y=ry+sy/sw;B.z=rz+sz/sw;
 }
 
 // ---- per frame: orbit, zoom, and the view's centre ----
@@ -598,18 +887,19 @@ function updateCamera(dt){
   camBasis();
 }
 // Close in, the centre may lag too far behind a fast form: then the view leans toward the form, eased,
-// and the lens focuses on it. Without a form the lean eases back and the focus returns to the centre.
+// and the lens focuses on it. Without a form (or while you look around in the past) the lean eases back.
 function updateView(dt){
   let gx=0,gy=0,gz=0,fz=cam.dist;
-  if(folN){
-    body(fol,folN,folW);
-    const fx=wr(B.x-cam.tx),fy=wr(B.y-cam.ty),fzz=wr(B.z-cam.tz);
-    if(!tow.on){const d=Math.hypot(fx,fy,fzz),a=0.22*cam.dist;if(d>a){const k=1-a/d;gx=fx*k;gy=fy*k;gz=fzz*k;}}
-    fz=(fx-cam.lx-cam.ox)*cam.fx+(fy-cam.ly-cam.oy)*cam.fy+(fzz-cam.lz-cam.oz)*cam.fz;
+  const looking=rOff.x||rOff.y||rOff.z;
+  if(D.folN){
+    bodyD(D.fol,D.folN,D.folW);
+    const fx=wr(B.x-D.tx),fy=wr(B.y-D.ty),fzz=wr(B.z-D.tz);
+    if(!tow.on&&!looking){const d=Math.hypot(fx,fy,fzz),a=0.22*cam.dist;if(d>a){const k=1-a/d;gx=fx*k;gy=fy*k;gz=fzz*k;}}
+    fz=(fx-rOff.x-cam.lx-cam.ox)*cam.fx+(fy-rOff.y-cam.ly-cam.oy)*cam.fy+(fzz-rOff.z-cam.lz-cam.oz)*cam.fz;
   }
   const k=1-Math.exp(-Math.min(0.05,dt)/0.3);
   cam.lx+=(gx-cam.lx)*k;cam.ly+=(gy-cam.ly)*k;cam.lz+=(gz-cam.lz)*k;
-  cam.vx=cam.tx+cam.lx;cam.vy=cam.ty+cam.ly;cam.vz=cam.tz+cam.lz;
+  cam.vx=D.tx+rOff.x+cam.lx;cam.vy=D.ty+rOff.y+cam.ly;cam.vz=D.tz+rOff.z+cam.lz;
   cam.focus+=(Math.max(20,fz)-cam.focus)*(1-Math.exp(-Math.min(0.05,dt)/0.25));
 }
 function resetView(){cam.yaw=CAM0.yaw;cam.pitch=CAM0.pitch;cam.tdist=CAM0.dist;cam.vyaw=cam.vpitch=0;}
@@ -630,7 +920,7 @@ function ensureInst(cap){if(keys.length>=cap)return;let c=keys.length;while(c<ca
   inst=new Float32Array(8*c);instS=new Float32Array(8*c);keys=new Float64Array(c);}
 function buildInstances(){
   ensureInst(Math.min(32768,n+NMOTE+16));
-  const cap=keys.length,tx=cam.tx,ty=cam.ty,tz=cam.tz,lx=cam.lx,ly=cam.ly,lz=cam.lz,cox=cam.ox,coy=cam.oy,coz=cam.oz;
+  const cap=keys.length,tx=D.tx,ty=D.ty,tz=D.tz,lx=cam.vx-tx,ly=cam.vy-ty,lz=cam.vz-tz,cox=cam.ox,coy=cam.oy,coz=cam.oz;
   const fx=cam.fx,fy=cam.fy,fz=cam.fz,rx=cam.rx,rz=cam.rz,ux=cam.ux,uy=cam.uy,uz=cam.uz;
   const V2=VIS*VIS,F0=FADE0,IW=1/(VIS-FADE0),near=4,lim=(W*0.5+90*DPR)/Fpx,limY=(H*0.5+90*DPR)/Fpx;
   let m=0;
@@ -638,7 +928,7 @@ function buildInstances(){
   for(let i=0;i<total&&m<cap;i++){
     const mote=i>=n,ii=mote?i-n:i;
     let qx,qy,qz;   // from the world's centre: decides what is in the ball
-    if(mote){qx=wr(MX[ii]-tx);qy=wr(MY[ii]-ty);qz=wr(MZ[ii]-tz);}else{qx=X[ii]-tx;qy=Y[ii]-ty;qz=Z[ii]-tz;}
+    if(mote){qx=wr(MX[ii]-tx);qy=wr(MY[ii]-ty);qz=wr(MZ[ii]-tz);}else{qx=DX[ii]-tx;qy=DY[ii]-ty;qz=DZ[ii]-tz;}
     const d2=qx*qx+qy*qy+qz*qz;
     if(d2>=V2)continue;
     const px=qx-lx,py=qy-ly,pz=qz-lz;   // from the view's centre: what the camera sees
@@ -648,8 +938,8 @@ function buildInstances(){
     if(sx>lim||sx<-lim||sy>limY||sy<-limY)continue;   // well outside the view
     let e=1;if(d2>F0*F0){const t=(Math.sqrt(d2)-F0)*IW;e=1-t*t*(3-2*t);}
     const o=m*8;
-    inst[o]=px;inst[o+1]=py;inst[o+2]=pz;inst[o+3]=mote?8:T[ii];
-    if(mote){inst[o+4]=0;inst[o+5]=0;inst[o+6]=0;}else{inst[o+4]=VX[ii];inst[o+5]=VY[ii];inst[o+6]=VZ[ii];}
+    inst[o]=px;inst[o+1]=py;inst[o+2]=pz;inst[o+3]=mote?MAXK:DT[ii];
+    if(mote){inst[o+4]=0;inst[o+5]=0;inst[o+6]=0;}else{inst[o+4]=DVX[ii];inst[o+5]=DVY[ii];inst[o+6]=DVZ[ii];}
     inst[o+7]=e;
     let zq=(z*8)|0;if(zq>65535)zq=65535;
     keys[m]=(65535-zq)*32768+m;m++;
@@ -683,14 +973,14 @@ function makeGL(canvas){
   const VS_P=`#version 300 es
   precision highp float;
   layout(location=0) in vec2 aC;
-  layout(location=1) in vec4 aP;   // position relative to the target; species (8 = a mote)
+  layout(location=1) in vec4 aP;   // position relative to the view's centre; species (16 = a mote)
   layout(location=2) in vec4 aV;   // velocity; fade at the rim of the ball
-  uniform vec3 uCam,uRt,uUp,uFw,uCols[9];
+  uniform vec3 uCam,uRt,uUp,uFw,uCols[17];
   uniform vec2 uHalf;
   uniform float uF,uRad,uFocus,uAper,uMaxCoc,uStreak,uFogK,uFogZ,uNear;
   out vec2 vL,vS;out float vLen,vQ,vAA,vA,vFog;out vec3 vCol;
   void main(){
-    bool mote=aP.w>7.5;
+    bool mote=aP.w>15.5;
     vec3 v=aP.xyz-uCam;float z=dot(v,uFw);
     if(z<uNear){gl_Position=vec4(2.,2.,2.,1.);vL=vS=vec2(0.);vLen=vQ=vAA=vA=vFog=0.;vCol=vec3(0.);return;}
     vec2 sh=vec2(dot(v,uRt),dot(v,uUp))/z*uF;
@@ -857,10 +1147,10 @@ let R2D=null;
 function makeCanvas2D(canvas){
   const ctx=canvas.getContext("2d",{alpha:false});
   if(!ctx)return null;
-  let spr=[];
+  let spr=[],sprCols=null;
   const r={kind:"canvas",resize(){},sprites(){
     spr=[];
-    for(let t=0;t<9;t++){const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");
+    for(let t=0;t<17;t++){const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");
       const rr=colRgb[t*3]*255|0,gg=colRgb[t*3+1]*255|0,bb=colRgb[t*3+2]*255|0;
       const gr=g.createRadialGradient(24,22,2,32,32,31);
       gr.addColorStop(0,"rgba("+Math.min(255,rr+120)+","+Math.min(255,gg+120)+","+Math.min(255,bb+120)+",1)");
@@ -869,13 +1159,14 @@ function makeCanvas2D(canvas){
       gr.addColorStop(1,"rgba("+(rr*.35|0)+","+(gg*.35|0)+","+(bb*.35|0)+",0)");
       g.fillStyle=gr;g.beginPath();g.arc(32,32,32,0,TAU);g.fill();spr.push(c);}
   },render(){
+    if(sprCols!==colRgb){r.sprites();sprCols=colRgb;}   // the colours of the moment on screen
     const lp=lensParams();
     const bg=ctx.createLinearGradient(0,0,0,H);
     bg.addColorStop(0,"rgb("+(BG_TOP[0]*420|0)+","+(BG_TOP[1]*420|0)+","+(BG_TOP[2]*420|0)+")");
     bg.addColorStop(1,"rgb("+(BG_BOT[0]*420|0)+","+(BG_BOT[1]*420|0)+","+(BG_BOT[2]*420|0)+")");
     ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
     const hw=W/2,hh=H/2;
-    for(let s=0;s<mInst;s++){const o=s*8,mote=instS[o+3]>7.5;
+    for(let s=0;s<mInst;s++){const o=s*8,mote=instS[o+3]>15.5;
       const vx=instS[o]-cam.ox,vy=instS[o+1]-cam.oy,vz=instS[o+2]-cam.oz,z=vx*cam.fx+vy*cam.fy+vz*cam.fz;
       if(z<lp.near)continue;
       const sx=hw+(vx*cam.rx+vz*cam.rz)/z*Fpx,sy=hh-(vx*cam.ux+vy*cam.uy+vz*cam.uz)/z*Fpx;
@@ -884,12 +1175,13 @@ function makeCanvas2D(canvas){
       const fog=1-Math.exp(-lp.fogK*Math.max(z-lp.fogZ,0));
       const a=instS[o+7]*(1-0.8*fog)*cover*cover*Math.max(Math.pow(qs,1.4),0.07)*(mote?0.38:1);
       if(a<0.01)continue;
-      ctx.globalAlpha=Math.min(1,a);ctx.drawImage(spr[mote?8:instS[o+3]|0],sx-R,sy-R,2*R,2*R);
+      ctx.globalAlpha=Math.min(1,a);ctx.drawImage(spr[mote?16:instS[o+3]|0],sx-R,sy-R,2*R,2*R);
     }
     ctx.globalAlpha=1;
   }};
   return r;
 }
+
 
 // ---- renderer selection: WebGL2 if it works, otherwise the Canvas fallback (?2d forces it) ----
 let REN=null;
@@ -939,7 +1231,45 @@ function audioToggle(){
   const b=$("bAud");b.classList.toggle("act",!!audioOn);b.innerHTML=audioOn?"&#128266; Audio":"&#128263; Audio";
 }
 
-// ---- picking: which form is under a point of the screen ----
+// ---- picking: which form is under a point of the screen, in what is on screen (live or past) ----
+// A grid of its own over the picture on screen, so picking never touches the simulation's arrays.
+let pG=3,pGenN=0;
+const pnA=new Int32Array(27),pnB=new Int32Array(27),pshX=new Float32Array(27),pshY=new Float32Array(27),pshZ=new Float32Array(27);
+function pickGrid(){
+  pG=Math.max(3,Math.floor(L/RM));const ic=pG/L,G3p=pG*pG*pG,ox=D.tx-HL,oy=D.ty-HL,oz=D.tz-HL;
+  if(pStart.length<G3p+1){pStart=new Int32Array(G3p+1);pFill=new Int32Array(G3p);}
+  pStart.fill(0,0,G3p+1);
+  for(let id=0;id<n;id++){
+    let cx=((DX[id]-ox)*ic)|0;if(cx>=pG)cx=pG-1;else if(cx<0)cx=0;
+    let cy=((DY[id]-oy)*ic)|0;if(cy>=pG)cy=pG-1;else if(cy<0)cy=0;
+    let cz=((DZ[id]-oz)*ic)|0;if(cz>=pG)cz=pG-1;else if(cz<0)cz=0;
+    const c=(cz*pG+cy)*pG+cx;pCel[id]=c;pStart[c+1]++;
+  }
+  for(let c=0;c<G3p;c++){pStart[c+1]+=pStart[c];pFill[c]=pStart[c];}
+  for(let id=0;id<n;id++)pOrder[pFill[pCel[id]]++]=id;
+}
+function pNeighbours(c){
+  const g=pG,cx=c%g,cy=((c/g)|0)%g,cz=(c/(g*g))|0;let m=0;
+  for(let oz=-1;oz<=1;oz++){let zz=cz+oz,sz=0;if(zz<0){zz+=g;sz=-L;}else if(zz>=g){zz-=g;sz=L;}
+    for(let oy=-1;oy<=1;oy++){let yy=cy+oy,sy=0;if(yy<0){yy+=g;sy=-L;}else if(yy>=g){yy-=g;sy=L;}
+      for(let ox=-1;ox<=1;ox++){let xx=cx+ox,sx=0;if(xx<0){xx+=g;sx=-L;}else if(xx>=g){xx-=g;sx=L;}
+        const cc=(zz*g+yy)*g+xx,a=pStart[cc],b=pStart[cc+1];if(a===b)continue;
+        pnA[m]=a;pnB[m]=b;pshX[m]=sx;pshY[m]=sy;pshZ[m]=sz;m++;}}}
+  return m;
+}
+function pBfs(start,cap){   // a form in the picture, as ids
+  const L2=(LINKF*RM)**2;let qh=0,qt=0;pQueue[qt++]=start;pStamp[start]=pGenN;
+  while(qh<qt){
+    const id=pQueue[qh++],x=DX[id],y=DY[id],z=DZ[id],m=pNeighbours(pCel[id]);
+    for(let q=0;q<m;q++){
+      const ox=pshX[q]-x,oy=pshY[q]-y,oz=pshZ[q]-z;
+      for(let j=pnA[q],b=pnB[q];j<b;j++){const jd=pOrder[j];if(pStamp[jd]===pGenN)continue;
+        const dx=DX[jd]+ox,dy=DY[jd]+oy,dz=DZ[jd]+oz;
+        if(dx*dx+dy*dy+dz*dz<L2){pStamp[jd]=pGenN;if(qt<cap)pQueue[qt++]=jd;}}
+    }
+  }
+  return qt;
+}
 const PJ={x:0,y:0,z:0};
 function project(x,y,z){   // world → css px, false when behind the camera
   const vx=x-cam.vx-cam.ox,vy=y-cam.vy-cam.oy,vz=z-cam.vz-cam.oz,d=vx*cam.fx+vy*cam.fy+vz*cam.fz;
@@ -947,72 +1277,154 @@ function project(x,y,z){   // world → css px, false when behind the camera
   const F=fcss()/d;PJ.x=innerWidth/2+(vx*cam.rx+vz*cam.rz)*F;PJ.y=innerHeight/2-(vx*cam.ux+vy*cam.uy+vz*cam.uz)*F;
   return true;
 }
-function formOf(i,cap){   // the form a particle belongs to, as a list of ids, or null if it is too small
-  bfsTrunc=false;const e=bfs(i,cap,0);if(e<MINBODY)return null;
-  const ids=new Int32Array(Math.min(e,CAP));for(let q=0;q<ids.length;q++)ids[q]=ID[queue[q]];
-  return {ids,n:ids.length};
-}
 let candI=new Int32Array(64),candD=new Float32Array(64);
 function pickAt(px,py){
   if(!n)return null;
-  if(!gridOK){renew();buildGrid();}
   const V2=VIS*VIS,F=fcss();let nc=0;
-  for(let i=0;i<n;i++){
-    const qx=X[i]-cam.tx,qy=Y[i]-cam.ty,qz=Z[i]-cam.tz;if(qx*qx+qy*qy+qz*qz>=V2)continue;   // not drawn
-    if(!project(X[i],Y[i],Z[i]))continue;
+  for(let id=0;id<n;id++){
+    const qx=DX[id]-D.tx,qy=DY[id]-D.ty,qz=DZ[id]-D.tz;if(qx*qx+qy*qy+qz*qz>=V2)continue;   // not drawn
+    if(!project(DX[id],DY[id],DZ[id]))continue;
     const dx=PJ.x-px,dy=PJ.y-py,d2=dx*dx+dy*dy,hr=Math.max(14,F*0.3*RM/PJ.z);
     if(d2>=hr*hr)continue;
     if(nc===candI.length){const a=new Int32Array(nc*2),b=new Float32Array(nc*2);a.set(candI);b.set(candD);candI=a;candD=b;}
-    candI[nc]=i;candD[nc]=d2;nc++;
+    candI[nc]=id;candD[nc]=d2;nc++;
   }
+  if(!nc)return null;
   const ord=Array.from({length:nc},(_,q)=>q).sort((a,b)=>candD[a]-candD[b]);
-  gen++;
-  for(let t=0;t<ord.length&&t<8;t++){const i=candI[ord[t]];if(stamp[i]===gen)continue;
-    const h=formOf(i,CAP);if(h)return h;}   // the nearest particle that belongs to a form
+  pickGrid();pGenN++;
+  for(let t=0;t<ord.length&&t<8;t++){const id=candI[ord[t]];if(pStamp[id]===pGenN)continue;
+    const e=pBfs(id,CAP);if(e>=MINBODY)return {ids:pQueue.slice(0,e),n:e};}   // the nearest particle that belongs to a form
   return null;
 }
 function largestNearCentre(){
   if(!n)return null;
-  if(!gridOK){renew();buildGrid();}
   const R=0.6*cam.dist*Math.tan(FOV/2)*Math.min(innerWidth,innerHeight)/innerHeight,RR=R*R;
-  gen++;let best=null,bs=0;
-  for(let i=0;i<n;i++){
-    if(stamp[i]===gen)continue;
-    const dx=X[i]-cam.vx,dy=Y[i]-cam.vy,dz=Z[i]-cam.vz;if(dx*dx+dy*dy+dz*dz>RR)continue;
-    bfsTrunc=false;const e=bfs(i,CAP,0);
-    if(e>bs&&e>=MINBODY){bs=e;best=new Int32Array(Math.min(e,CAP));for(let q=0;q<best.length;q++)best[q]=ID[queue[q]];}
+  pickGrid();pGenN++;let best=null,bs=0;
+  for(let id=0;id<n;id++){
+    if(pStamp[id]===pGenN)continue;
+    const dx=DX[id]-cam.vx,dy=DY[id]-cam.vy,dz=DZ[id]-cam.vz;if(dx*dx+dy*dy+dz*dz>RR)continue;
+    const e=pBfs(id,CAP);if(e>bs&&e>=MINBODY){bs=e;best=pQueue.slice(0,e);}
   }
   return best?{ids:best,n:best.length}:null;
+}
+
+// ---- the life story of the followed form ----
+// Written during the steps, four samples a second (size, how much is still the form you picked, its
+// species), plus the events. Snapshots remember how far the story had come, so rewinding winds it
+// back and replaying writes the same story again. Never changed in place where a snapshot could see it.
+let LIFE=null,lifeHidden=false;
+const LIFE_MAX=14400;   // an hour of samples; after that only events are kept
+function lifeNew(hit,how){
+  const Lf=LIFE={start:stepN,orig:new Uint8Array(n),k:MAXK,steps:[],core:[],own:[],mem:[],spc:[],hue:[],
+    events:[],pending:[],splitP:null,brushP:null,mealP:null,end:null,big:false,bigLog:-1e9};
+  for(let q=0;q<hit.n;q++)Lf.orig[hit.ids[q]]=1;
+  lifeHidden=false;lifeSample();
+  lifeEv(how,(how==="towed"?"grabbed and towed":"picked")+" · "+hit.n+" particles");
+}
+function lifeEv(type,text,at,sp){
+  LIFE.events.push({s:stepN,at:at==null?stepN:at,type,text,sp:sp==null?-1:sp,hu:sp==null||sp<0?-1:hue[sp]});
+  if(mode==="live"&&recording&&!lifeHidden)$("lifeLive").textContent=text;
+}
+// food dropped at the followed form (not elsewhere) is a meal; what it took in shows 5 s later
+function lifeFeed(ids,wx,wy,wz){
+  const Lf=LIFE;if(!Lf||Lf.end!==null||!folN||!ids.length)return;
+  const r=formRadius();if(Math.hypot(wr(wx-B.x),wr(wy-B.y),wr(wz-B.z))>r+2.5*RM)return;
+  const sp=foodSp>=0&&foodSp<nk()?foodSp:-1,m=Lf.mealP;
+  let all=Int32Array.from(ids);if(m){all=new Int32Array(m.ids.length+ids.length);all.set(m.ids);all.set(ids,m.ids.length);}
+  Lf.mealP={at:m?m.at:stepN,ids:all,sp:m&&m.sp!==sp?-1:sp,last:stepN};   // a new record: snapshots keep the old one
+}
+function lifeEnd(how){
+  const Lf=LIFE;if(!Lf||Lf.end!==null)return;
+  Lf.splitP=null;Lf.mealP=null;   // a break-up or a meal still settling is told by the end itself
+  if(Lf.brushP){lifeBrushTell(Lf);Lf.brushP=null;}
+  lifeEv(how,how);Lf.end=stepN;
+}
+function lifeBrushTell(Lf){const b=Lf.brushP;
+  lifeEv("brush",b.count===1?"brushed past a form of "+b.maxN+", stayed itself":
+    "brushed past "+b.count+" forms (largest "+b.maxN+"), stayed itself",b.at);}
+function lifeSample(){
+  const Lf=LIFE;if(Lf.steps.length>=LIFE_MAX)return;
+  const k=Lf.k,sp=new Array(k).fill(0);let core=0,own=0;
+  for(let q=0;q<folN;q++){if(folW[q]<CORE)continue;const id=fol[q];core++;own+=Lf.orig[id];sp[T[INV[id]]]++;}
+  Lf.steps.push(stepN);Lf.core.push(core);Lf.own.push(own);Lf.mem.push(folN);Lf.hue.push(hue);for(let t=0;t<k;t++)Lf.spc.push(sp[t]);
+}
+// Called right after a re-identification: stamp[INV[id]]===gen still marks the form's members.
+function lifeStep(prevCore,lostCore,newIds,big){
+  const Lf=LIFE;if(!Lf||Lf.end!==null)return;
+  lifeSample();
+  const inForm=id=>stamp[INV[id]]===gen;
+  // in and out of a mass is one event: told at most once per 10 s
+  if(big&&!Lf.big&&stepN-Lf.bigLog>=10*SPS){lifeEv("swallowed","swallowed by a larger mass");Lf.bigLog=stepN;}
+  Lf.big=big;
+  // a break-up often takes a few re-identifications: told as one split once it has settled for 1 s
+  if(lostCore>=Math.max(6,0.25*prevCore)){const p=Lf.splitP;
+    Lf.splitP={at:p?p.at:stepN,from:p?p.from:prevCore,lost:(p?p.lost:0)+lostCore,last:stepN};}
+  if(Lf.splitP&&stepN-Lf.splitP.last>=SPS){
+    lifeEv("split","split · lost "+Math.min(Lf.splitP.lost,Lf.splitP.from)+" of "+Lf.splitP.from,Lf.splitP.at);Lf.splitP=null;}
+  // a meal: once the food has had 5 s, count what of it became the form's own
+  if(Lf.mealP){const m=Lf.mealP;
+    if(stepN-m.last>=5*SPS){let took=0;for(const id of m.ids)if(inForm(id)&&AFF[id]>=CORE)took++;
+      lifeEv("feed","fed "+m.ids.length+(m.sp>=0?" particles of "+spName(m.sp):" mixed particles")+
+        " · "+(took?"took in "+took:"left it"),m.at,m.sp);
+      Lf.mealP=null;}
+    else{const fed=new Set(m.ids);newIds=newIds.filter(id=>!fed.has(id));}   // food is no contact
+  }
+  // a crowd of first-time arrivals is a contact; whether it was a brush or a merger shows later
+  let P2=Lf.pending;
+  if(newIds.length>=Math.max(12,0.3*prevCore)){
+    P2=P2.concat([{at:stepN,n:newIds.length,ids:Int32Array.from(newIds)}]);if(P2.length>6)P2=P2.slice(-6);
+  }
+  if(P2.length&&!big){
+    const keep=[];
+    for(const c of P2){
+      let inside=0;for(const id of c.ids)if(inForm(id))inside++;
+      const f=inside/c.n,age=stepN-c.at;
+      if(f<0.25){const b=Lf.brushP;   // brushes in a row are gathered into one line
+        Lf.brushP={at:b?b.at:c.at,count:(b?b.count:0)+1,maxN:Math.max(b?b.maxN:0,c.n),last:stepN};}
+      else if((age>=240&&f>=0.5)||age>=720)lifeEv("merge","merged with a form of "+c.n,c.at);
+      else keep.push(c);
+    }
+    if(keep.length!==P2.length)P2=keep;
+  }
+  Lf.pending=P2;
+  if(Lf.brushP&&stepN-Lf.brushP.last>=3*SPS){lifeBrushTell(Lf);Lf.brushP=null;}
 }
 
 // ---- following and towing ----
 function msg(s){const m=$("msg");m.textContent=s;m.style.opacity=1;$("hint").style.opacity=0;
   clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.opacity=0,4500);}
-function samePick(hit){   // clicking or grabbing the form you already follow keeps it
-  if(!folN)return false;
+function samePick(hit){   // clicking or grabbing the form you already follow keeps its life going
+  if(!LIFE||LIFE.end!==null||!folN)return false;
   let c=0;for(let q=0;q<hit.n;q++)if(AFF[hit.ids[q]]>=CORE)c++;
-  return c>=0.5*Math.min(hit.n,Math.max(1,coreSize()));
+  return c>=0.5*Math.min(hit.n,Math.max(1,coreSize(folW,folN)));
 }
 function follow(hit){
-  if(samePick(hit)){msg("Still following this form.");return;}
-  bond(hit);msg("Following a form of "+hit.n+" particles.");
+  touch();
+  if(samePick(hit)){lifeHidden=false;msg("Still following this form.");return;}
+  bond(hit);lifeNew(hit,"picked");msg("Following a form of "+hit.n+" particles.");
 }
-function unfollow(){if(folN){folN=0;msg("Let go.");}}
+function unfollow(){if(mode==="live"&&folN){folN=0;touched=true;msg("Let go.");}}
 function toggleFollow(){
-  if(folN){unfollow();return;}
+  if(mode==="live"&&folN){unfollow();return;}
   const h=largestNearCentre();if(h)follow(h);else msg("No form near the centre of the view.");
 }
-function setPaused(v){P.paused=v?1:0;$("bPause").innerHTML=P.paused?"&#9654; Play":"&#10073;&#10073; Pause";}
 function startTow(hit,sx,sy){
-  if(P.paused)setPaused(false);   // a frozen form cannot be towed
+  touch();
   tow.list.set(hit.ids.subarray(0,hit.n));tow.n=hit.n;
   body(tow.list,tow.n,null);rayPlane(sx,sy,B.x,B.y,B.z);
   tow.ox=B.x-RP.x;tow.oy=B.y-RP.y;tow.oz=B.z-RP.z;tow.sx=sx;tow.sy=sy;tow.on=true;
-  if(!samePick(hit)){bond(hit);msg("Towing a form of "+hit.n+" particles.");}   // once released, the camera follows it
+  // once released, the camera follows it; towing the form you follow is a chapter of its life
+  if(samePick(hit))lifeEv("tow","towed by you");
+  else{bond(hit);lifeNew(hit,"towed");msg("Towing a form of "+hit.n+" particles.");}
 }
-function panBy(dx,dy){   // css px: drifting by hand lets go of the form
-  folN=0;cam.cvx=cam.cvy=cam.cvz=0;const s=cam.dist/fcss();
-  shiftCentre((-cam.rx*dx+cam.ux*dy)*s,cam.uy*dy*s,(-cam.rz*dx+cam.uz*dy)*s);
+function panBy(dx,dy){   // css px: drifting by hand lets go of the form; in the past it only moves the view
+  const s=cam.dist/fcss(),ax=(-cam.rx*dx+cam.ux*dy)*s,ay=cam.uy*dy*s,az=(-cam.rz*dx+cam.uz*dy)*s;
+  if(mode==="review"){
+    rOff.x+=ax;rOff.y+=ay;rOff.z+=az;const r=Math.hypot(rOff.x,rOff.y,rOff.z),lim=0.6*VIS;
+    if(r>lim){rOff.x*=lim/r;rOff.y*=lim/r;rOff.z*=lim/r;}
+    return;
+  }
+  touched=true;folN=0;cam.cvx=cam.cvy=cam.cvz=0;shiftCentre(ax,ay,az);
 }
 function edgeScroll(){   // towing to the edge of the screen carries the view along
   if(!tow.on)return;const m=60,w=innerWidth,h=innerHeight;let ex=0,ey=0;
@@ -1022,14 +1434,122 @@ function edgeScroll(){   // towing to the edge of the screen carries the view al
 }
 function zoomBy(f){cam.tdist=Math.max(0.12*L,Math.min(2.4*L,cam.tdist*f));}
 
-// ---- the overlay: brackets around the form you follow, and the one under the cursor ----
+// ---- feeding ----
+// Food is not made but fetched: particles far out of sight (beyond the ball you see) are moved to the
+// feeding spot, at rest and of the chosen species. The count never changes, and the soup out of sight
+// is renewed all the time anyway. Feeding is touching the world, so in the past time flows on from there.
+let foodSp=-1,feedScan=0;   // -1: a mix of the world's own species
+const feed={on:false,sx:0,sy:0,t:0},glows=[];
+function fetchFood(count){
+  const out=[],lim=(VIS+0.5*RM)**2;
+  for(let c=0;c<n&&out.length<count;c++){const id=(feedScan+c)%n;
+    if(AFF[id]>0)continue;   // never the form itself, nor what it lately held
+    const i=INV[id],dx=X[i]-cam.tx,dy=Y[i]-cam.ty,dz=Z[i]-cam.tz;if(dx*dx+dy*dy+dz*dz>lim)out.push(id);}
+  if(out.length)feedScan=(out[out.length-1]+1)%n;
+  return out;
+}
+// in a spherical shell r0..r1 around (cx,cy,cz); r0=0 makes it a ball
+function dropFood(ids,cx,cy,cz,r0,r1){
+  const K=nk(),a=r0*r0*r0,b=r1*r1*r1;
+  for(const id of ids){const i=INV[id],u=Math.random()*2-1,ph=Math.random()*TAU,s=Math.sqrt(1-u*u),r=Math.cbrt(a+Math.random()*(b-a));
+    X[i]=cx+s*Math.cos(ph)*r;Y[i]=cy+u*r;Z[i]=cz+s*Math.sin(ph)*r;VX[i]=VY[i]=VZ[i]=0;
+    T[i]=foodSp>=0&&foodSp<K?foodSp:(Math.random()*P.k)|0;AFF[id]=0;}
+  gridOK=false;touched=true;glows.push({x:cx,y:cy,z:cz,r:r1,t:performance.now()});
+}
+function feedAt(sx,sy,count){   // a handful under the cursor, at the depth of the centre
+  touch();rayPlane(sx,sy,cam.vx,cam.vy,cam.vz);const wx=RP.x,wy=RP.y,wz=RP.z,ids=fetchFood(count);
+  if(!ids.length)return;
+  dropFood(ids,wx,wy,wz,0,0.45*RM);lifeFeed(ids,wx,wy,wz);
+}
+function feedPortion(){   // two dozen in a shell around the followed form
+  touch();
+  if(!folN){msg("Follow a form first, or switch the mouse to Feed to strew food anywhere.");return;}
+  const ids=fetchFood(24);if(!ids.length){msg("No food out of sight right now.");return;}
+  const r=formRadius();dropFood(ids,B.x,B.y,B.z,r+0.25*RM,r+1.05*RM);lifeFeed(ids,B.x,B.y,B.z);
+}
+// centre (in B) and rms radius of the followed form's core
+function formRadius(){
+  body(fol,folN,folW);let s=0,c=0;
+  for(let q=0;q<folN;q++){if(folW[q]<CORE)continue;const i=INV[fol[q]],dx=wr(X[i]-B.x),dy=wr(Y[i]-B.y),dz=wr(Z[i]-B.z);
+    s+=dx*dx+dy*dy+dz*dz;c++;}
+  return c?Math.sqrt(s/c):0;
+}
+// the food swatches: a mix, or one species (radio buttons, so arrow keys pick one)
+function buildFood(){
+  const box=$("food");box.innerHTML='<span class="fl">food</span>';
+  if(foodSp>=nk())foodSp=-1;
+  const add=(v,label,col)=>{
+    const l=document.createElement("label"),inp=document.createElement("input"),s=document.createElement("span");
+    l.className="sw"+(v<0?" mix":"");l.title=label;
+    inp.type="radio";inp.name="food";inp.value=v;inp.checked=v===foodSp;inp.setAttribute("aria-label",label);
+    inp.onchange=()=>{foodSp=v;};
+    if(v<0)s.textContent="mix";else s.style.background=col;
+    l.appendChild(inp);l.appendChild(s);box.appendChild(l);
+  };
+  add(-1,"Mixed food: the world's own species");
+  for(let t=0,K=nk();t<K;t++)add(t,"Food of "+spName(t),cols_[t]);
+}
+
+// ---- travelling between worlds ----
+// The followed form goes to a new world: fresh rules from a new seed and fresh soup all around, with
+// a clear zone so the meetings come one by one. Among its own particles it keeps the rules of its old
+// world (the guest block of the matrix) and its colours; the locals get colours in between. How guests
+// and locals treat each other is the meeting, drawn from the world's own generator; Meeting rolls
+// another. The soup is the locals', so the guests are never renewed: the form survives only by holding
+// together or taking in locals.
+function hostHues(k,guest){   // the locals' hues, evenly spread and as far from the guests' as can be
+  let best=0,bd=-1;
+  for(let s=0;s<64;s++){const o=s/64/k;let d=1;
+    for(let j=0;j<k;j++)for(const g of guest){const e=Math.abs(o+j/k-g)%1;d=Math.min(d,e,1-e);}
+    if(d>bd){bd=d;best=o;}}
+  return Array.from({length:k},(_,j)=>best+j/k);
+}
+function rollMeeting(rf){const k=P.k,K=nk();
+  for(let i=0;i<k;i++)for(let a=k;a<K;a++){mat[i*K+a]=rf()*2-1;mat[a*K+i]=rf()*2-1;}}
+function travel(){
+  touch();
+  if(!folN){msg("Follow a form first: that is the one that travels.");return;}
+  tow.on=false;
+  const oldK=nk(),oldHue=hue,old=mat.slice(0,oldK*oldK),k=P.k,cnt=new Array(oldK).fill(0);
+  for(let q=0;q<folN;q++)cnt[T[INV[fol[q]]]]++;
+  // it takes its species along, the eight most numerous at most
+  const gs=[...cnt.keys()].filter(t=>cnt[t]>0).sort((a,b)=>cnt[b]-cnt[a]||a-b).slice(0,MAXK-8).sort((a,b)=>a-b);
+  const map=new Int16Array(oldK).fill(-1);gs.forEach((t,a)=>map[t]=k+a);
+  const g=gs.length,K=k+g,guestHue=gs.map(t=>oldHue[t]);
+  gk=g;hue=hostHues(k,guestHue).concat(guestHue);
+  mat.fill(0);genSeed(rand32());   // the new world's own rules
+  for(let a=0;a<g;a++)for(let b=0;b<g;b++)mat[(k+a)*K+k+b]=old[gs[a]*oldK+gs[b]];
+  rollMeeting(rnd);
+  // the form stays as it is; everything else becomes fresh soup, at rest, outside a clear zone
+  body(fol,folN,folW);const bx=B.x,by=B.y,bz=B.z,mine=new Uint8Array(n);let kq=0,r=0;
+  for(let q=0;q<folN;q++){const id=fol[q],i=INV[id];if(map[T[i]]<0)continue;
+    mine[id]=1;T[i]=map[T[i]];fol[kq]=id;folW[kq]=folW[q];kq++;
+    r=Math.max(r,Math.hypot(wr(X[i]-bx),wr(Y[i]-by),wr(Z[i]-bz)));}
+  folN=kq;const R=r+1.5*RM;
+  for(let i=0;i<n;i++){const id=ID[i];if(mine[id])continue;
+    let x,y,z,tr=0;
+    do{x=cam.tx+(rnd()-.5)*L;y=cam.ty+(rnd()-.5)*L;z=cam.tz+(rnd()-.5)*L;}
+    while(Math.hypot(wr(x-bx),wr(y-by),wr(z-bz))<R&&++tr<20);
+    X[i]=x;Y[i]=y;Z[i]=z;VX[i]=VY[i]=VZ[i]=0;T[i]=(rnd()*k)|0;AFF[id]=0;}
+  gridOK=false;buildColors();rulesChanged();buildMx();buildFood();
+  const w=seed.toString(36);
+  if(LIFE&&LIFE.end===null)lifeEv("voyage","travelled to world "+w+" · "+g+" guest species among "+k);
+  msg("Arrived in world "+w+". The form keeps its own rules.");
+}
+function newMeeting(){
+  touch();
+  if(!gk){msg("No guests here yet: follow a form and travel with it first.");return;}
+  rollMeeting(Math.random);rulesChanged();msg("Another meeting: guests and locals now treat each other differently.");
+}
+
+// ---- the overlay: brackets around the form you follow, the one under the cursor, food ----
 const BX={x:0,y:0,ok:false};
 function brackets(list,cnt,w,col,lw){
   BX.ok=false;if(!cnt)return;
-  body(list,cnt,w);if(!project(B.x,B.y,B.z))return;
-  const bx=PJ.x,by=PJ.y,core=w&&coreSize()>=3;let x0=bx,x1=bx,y0=by,y1=by;
+  bodyD(list,cnt,w);const cx=B.x,cy=B.y,cz=B.z;if(!project(cx,cy,cz))return;
+  const bx=PJ.x,by=PJ.y,core=w&&coreSize(w,cnt)>=3;let x0=bx,x1=bx,y0=by,y1=by;
   for(let q=0;q<cnt;q++){if(core&&w[q]<CORE)continue;
-    const i=INV[list[q]];if(!project(B.x+wr(X[i]-B.x),B.y+wr(Y[i]-B.y),B.z+wr(Z[i]-B.z)))continue;
+    const id=list[q];if(!project(cx+wr(DX[id]-cx),cy+wr(DY[id]-cy),cz+wr(DZ[id]-cz)))continue;
     if(PJ.x<x0)x0=PJ.x;else if(PJ.x>x1)x1=PJ.x;if(PJ.y<y0)y0=PJ.y;else if(PJ.y>y1)y1=PJ.y;}
   x0-=9;y0-=9;x1+=9;y1+=9;const Lb=Math.min(13,(x1-x0)/3,(y1-y0)/3);
   octx.strokeStyle=col;octx.lineWidth=lw;octx.beginPath();
@@ -1042,12 +1562,20 @@ function brackets(list,cnt,w,col,lw){
 function drawOverlay(){
   octx.setTransform(DPR,0,0,DPR,0,0);octx.clearRect(0,0,innerWidth,innerHeight);
   if(hover&&!tow.on&&!drag)brackets(hover.ids,hover.n,null,"rgba(170,158,255,.45)",1);
-  if(folN)brackets(fol,folN,folW,tow.on?"rgba(255,210,74,.95)":"rgba(170,158,255,.9)",1.5);
+  if(D.folN)brackets(D.fol,D.folN,D.folW,tow.on?"rgba(255,210,74,.95)":"rgba(170,158,255,.9)",1.5);
   if(tow.on&&BX.ok){octx.strokeStyle="rgba(255,210,74,.55)";octx.lineWidth=1;octx.setLineDash([3,4]);
     octx.beginPath();octx.moveTo(tow.sx,tow.sy);octx.lineTo(BX.x,BX.y);octx.stroke();octx.setLineDash([]);}
+  if(glows.length){   // a soft green ring where food just fell, widening as it fades
+    const now=performance.now(),F=fcss();
+    for(let i=glows.length-1;i>=0;i--){const g=glows[i],a=(now-g.t)/700;
+      if(a>=1){glows.splice(i,1);continue;}
+      if(!project(g.x,g.y,g.z))continue;
+      octx.strokeStyle="rgba(150,232,90,"+(0.55*(1-a)).toFixed(3)+")";octx.lineWidth=1.5;
+      octx.beginPath();octx.arc(PJ.x,PJ.y,Math.max(4,F*g.r/PJ.z*(0.8+0.5*a)),0,TAU);octx.stroke();}
+  }
 }
 
-// ---- pointer: orbit, follow, tow, drift, zoom, stir ----
+// ---- pointer: orbit, follow, tow, drift, zoom, stir, feed ----
 let drag=null;const ptrs=new Map(),pointer={x:0,y:0,in:false};
 function mouseWorld(){   // the point under the cursor in the plane through the view's centre, facing the camera
   rayPlane(mouse.x,mouse.y,cam.vx,cam.vy,cam.vz);mouse.wx=RP.x;mouse.wy=RP.y;mouse.wz=RP.z;
@@ -1056,20 +1584,22 @@ function setCursor(){
   cv.className=drag&&drag.kind==="pan"&&drag.moved?"panning":tow.on||(drag&&drag.kind==="orbit"&&drag.moved)?"grabbing":
     mouse.mode!==0?"stir":hover?"can-grab":"";
 }
+function beginStir(x,y){touch();mouse.act=true;mouse.x=x;mouse.y=y;mouseWorld();}
 function bindPointer(){
   cv.addEventListener("contextmenu",e=>e.preventDefault());
   cv.addEventListener("pointerdown",e=>{
     cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});$("hint").style.opacity=0;
-    if(ptrs.size===2){tow.on=false;mouse.act=false;const [a,b]=[...ptrs.values()];
+    if(ptrs.size===2){tow.on=false;mouse.act=false;feed.on=false;const [a,b]=[...ptrs.values()];
       drag={kind:"pinch",d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2};setCursor();return;}
     if(ptrs.size>2)return;
     cam.vyaw=cam.vpitch=0;
     const base={x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,t:performance.now(),moved:false};
     if(e.button===1||e.button===2||e.shiftKey){drag=Object.assign({kind:"pan"},base);setCursor();return;}
+    if(mouse.mode===2){drag=Object.assign({kind:"feed"},base);
+      feedAt(e.clientX,e.clientY,6);feed.on=true;feed.sx=e.clientX;feed.sy=e.clientY;feed.t=performance.now();setCursor();return;}
     const hit=pickAt(e.clientX,e.clientY);
     if(mouse.mode===0)drag=Object.assign({kind:hit?"grab":"orbit",hit},base);
-    else{drag=Object.assign({kind:"stir",hit},base);
-      if(!hit){mouse.act=true;mouse.x=e.clientX;mouse.y=e.clientY;mouseWorld();}}
+    else{drag=Object.assign({kind:"stir",hit},base);if(!hit)beginStir(e.clientX,e.clientY);}
     setCursor();
   });
   cv.addEventListener("pointermove",e=>{
@@ -1078,7 +1608,8 @@ function bindPointer(){
     if(!drag)return;
     if(drag.kind==="pinch"){if(ptrs.size<2)return;const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,
         x=(a.x+b.x)/2,y=(a.y+b.y)/2;
-      zoomBy(drag.d/d);if(!folN)panBy(x-drag.x,y-drag.y);drag.d=d;drag.x=x;drag.y=y;return;}
+      zoomBy(drag.d/d);if(!(mode==="live"&&folN))panBy(x-drag.x,y-drag.y);drag.d=d;drag.x=x;drag.y=y;return;}
+    if(drag.kind==="feed"){feed.sx=e.clientX;feed.sy=e.clientY;return;}
     if(!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<5)return;
     const first=!drag.moved;drag.moved=true;
     const dx=e.clientX-drag.lx,dy=e.clientY-drag.ly,now=performance.now(),dt=Math.max(1,now-drag.t)/1000;
@@ -1086,7 +1617,7 @@ function bindPointer(){
     if(drag.kind==="pan")panBy(dx,dy);
     else if(drag.kind==="orbit"){const a=-dx*0.006,b=dy*0.006;cam.yaw+=a;cam.pitch+=b;
       cam.vyaw=cam.vyaw*0.6+(a/dt)*0.4;cam.vpitch=cam.vpitch*0.6+(b/dt)*0.4;}
-    else if(drag.kind==="stir"){mouse.act=true;mouse.x=e.clientX;mouse.y=e.clientY;}
+    else if(drag.kind==="stir"){if(!mouse.act)beginStir(e.clientX,e.clientY);mouse.x=e.clientX;mouse.y=e.clientY;}
     else if(drag.kind==="grab"){if(first)startTow(drag.hit,drag.x0,drag.y0);tow.sx=e.clientX;tow.sy=e.clientY;}
     setCursor();
   });
@@ -1095,6 +1626,7 @@ function bindPointer(){
     if(drag.kind==="pinch"){if(ptrs.size<2)drag=null;setCursor();return;}
     if(drag.kind==="grab"){if(drag.moved)tow.on=false;else follow(drag.hit);}
     else if(drag.kind==="stir"){mouse.act=false;if(!drag.moved&&drag.hit)follow(drag.hit);}
+    else if(drag.kind==="feed")feed.on=false;
     else if(drag.kind==="orbit"){if(!drag.moved)unfollow();else if(performance.now()-drag.t>90)cam.vyaw=cam.vpitch=0;}
     else if(drag.kind==="pan"&&!drag.moved)unfollow();
     drag=null;setCursor();
@@ -1124,62 +1656,193 @@ function keyInput(){
   if(held.has("ArrowUp"))ay--;if(held.has("ArrowDown"))ay++;
   keyTow.x=keyTow.y=0;
   if(!ax&&!ay)return;
-  if(shiftKey){if(folN){keyTow.x=ax;keyTow.y=ay;}}
-  else panBy(-ax*9,-ay*9);
+  if(shiftKey){
+    if(mode==="review"){if(!D.folN)return;touch();}
+    if(folN){keyTow.x=ax;keyTow.y=ay;}
+  }else panBy(-ax*9,-ay*9);
+}
+
+// ---- the timeline ----
+const tSl=$("tSl");let lastPct=-1,lastLbl="",lastPlay="";
+tSl.addEventListener("input",()=>{enterReview();view=+tSl.value;});
+tSl.addEventListener("keydown",e=>{
+  const k=e.key,big=e.shiftKey?10:1;let dv=0;
+  if(k==="ArrowLeft"||k==="ArrowDown")dv=-big;else if(k==="ArrowRight"||k==="ArrowUp")dv=big;
+  else if(k==="PageDown")dv=-10;else if(k==="PageUp")dv=10;
+  else if(k==="Home")dv=-1e6;else if(k==="End")dv=1e6;
+  if(dv){e.preventDefault();e.stopPropagation();stepTime(dv);}
+});
+function updTimeline(){
+  const max=Math.max(0,frames.length-1);if(+tSl.max!==max)tSl.max=max;
+  const v=mode==="review"?view:max;if(Math.abs(+tSl.value-v)>1e-6)tSl.value=v;
+  const pct=max?Math.round(v/max*1000)/10:100;
+  if(pct!==lastPct){lastPct=pct;tSl.style.background="linear-gradient(90deg,rgba(143,128,255,.65) "+pct+"%,#22213f "+pct+"%)";}
+  let lbl;
+  if(mode==="live")lbl="LIVE";
+  else if(atEnd())lbl="PAUSED";
+  else{const s0=frames[Math.round(view)].step,sN=frames[max].step;lbl="−"+((sN-s0)/SPS).toFixed(1)+" s";}
+  if(lbl!==lastLbl){lastLbl=lbl;$("tTime").textContent=lbl;tSl.setAttribute("aria-valuetext",lbl);}
+  const pl=mode==="live"?"pause":atEnd()?"play":"replay";
+  if(pl!==lastPlay){lastPlay=pl;
+    $("bPlay").innerHTML=pl==="pause"?"&#10073;&#10073;":"&#9654;";
+    $("bPlay").setAttribute("aria-label",pl==="pause"?"Pause":pl==="play"?"Play":"Play from this moment");
+    $("bPause").innerHTML=pl==="pause"?"&#10073;&#10073; Pause":"&#9654; Play";}
+}
+
+// ---- the life card ----
+// Live it shows the story so far. Looking at the past it shows the story as it stood then: the chart
+// keeps the whole known life with a cursor at that moment, the list stops there.
+const clock=st=>{const s=Math.max(0,Math.round(st/SPS));return (s/60|0)+":"+String(s%60).padStart(2,"0");};
+const EV_MARK={picked:"#ffffff",towed:"#ffffff",tow:"#ffd24a",merge:"#39e0c8",brush:"#a9a3d6",
+  split:"#ffb04a",swallowed:"#c98bd6",voyage:"#7fa8ff",dissolved:"#ff6b6b","let go":"#a9a3d6",feed:"#96e85a"};
+let lifeKey="",lifeListKey="";
+function updLife(){
+  const Lf=D.life;let nS=0,nE=0,end=null,now=D.step,full=0;
+  if(Lf){nS=D.lifeS;nE=D.lifeE;end=D.lifeEnd;full=Lf===LIFE?Lf.steps.length:nS;}
+  const card=$("life");
+  if(!Lf||lifeHidden||!nS){if(!card.hidden)card.hidden=true;return;}
+  if(card.hidden){card.hidden=false;lifeKey=lifeListKey="";}
+  const key=[Lf.start,nS,nE,end,now,full,pal].join();
+  if(key===lifeKey)return;lifeKey=key;
+  const j=nS-1,core=Lf.core[j],own=Lf.own[j];
+  $("lifeAge").textContent=clock((end!==null?end:now)-Lf.start);
+  const last=nE?Lf.events[nE-1]:null;
+  $("lifeStat").textContent=end!==null&&last?last.text+" at "+clock(end-Lf.start):
+    core+" particles · "+Math.round(own/Math.max(1,core)*100)+"% original";
+  lifeChart(Lf,full,nS,now);
+  const lk=Lf.start+","+nE+","+pal;
+  if(lk!==lifeListKey){lifeListKey=lk;
+    const ol=$("lifeEv");ol.innerHTML="";
+    // in order of when it happened: a brush is only recognised once the other form has gone again
+    const evs=Lf.events.slice(0,nE).sort((a,b)=>a.at-b.at);
+    for(const e of evs){const li=document.createElement("li"),tm=document.createElement("time"),sp=document.createElement("span");
+      tm.textContent=clock(e.at-Lf.start);sp.textContent=e.text;li.appendChild(tm);
+      if(e.type==="feed"&&e.sp>=0){const ch=document.createElement("i");ch.className="chip";ch.setAttribute("aria-hidden","true");
+        const c=pals[pal](e.hu);ch.style.background="hsl("+(c[0]|0)+","+c[1]+"%,"+(c[2]|0)+"%)";li.appendChild(ch);}
+      li.appendChild(sp);ol.appendChild(li);}
+    ol.scrollTop=ol.scrollHeight;}
+}
+// size over time, stacked by species; events as marks along the bottom
+function lifeChart(Lf,full,nS,now){
+  const c=$("lifeC"),dpr=Math.min(2,window.devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;
+  if(!w||!h)return;
+  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);}
+  const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+  if(!full)return;
+  const k=Lf.k,t0=Lf.start,t1=Math.max(t0+5*SPS,Lf.steps[full-1],now),span=t1-t0,base=h-9,ph=base-4;
+  let mxv=1;for(let q=0;q<full;q++)if(Lf.core[q]>mxv)mxv=Lf.core[q];
+  const Xs=st=>(st-t0)/span*(w-1);
+  let q=0;
+  for(let px=0;px<w;px++){   // one column per pixel: the latest sample up to that moment
+    const tp=t0+px/(w-1)*span;
+    while(q+1<full&&Lf.steps[q+1]<=tp)q++;
+    if(Lf.steps[q]>tp)continue;
+    if(q===full-1&&tp>Lf.steps[q]+15)break;
+    g.globalAlpha=q<nS?0.9:0.28;   // past the cursor: the future that followed, dimmed
+    let y=base;const cq=colsOf(Lf.hue[q]).css;
+    for(let t=0;t<k;t++){const v=Lf.spc[q*k+t];if(!v)continue;const hh=v/mxv*ph;g.fillStyle=cq[t];g.fillRect(px,y-hh,1,hh);y-=hh;}
+  }
+  g.globalAlpha=1;
+  for(const e of Lf.events){if(e.s>now)break;evMark(g,e.type,Xs(e.at),h-5);}   // only events written by the moment on screen
+  if(mode==="review"){const x=Xs(now);g.strokeStyle="#ffd24a";g.lineWidth=1;g.beginPath();g.moveTo(x+.5,0);g.lineTo(x+.5,base);g.stroke();}
+}
+// an event's mark, centred on (x,y): a merger points up, a split down, an end is a bar
+function evMark(g,type,x,y){
+  g.fillStyle=EV_MARK[type]||"#fff";g.beginPath();
+  if(type==="merge"){g.moveTo(x,y-3);g.lineTo(x+3.5,y+3);g.lineTo(x-3.5,y+3);}
+  else if(type==="split"){g.moveTo(x,y+3);g.lineTo(x+3.5,y-3);g.lineTo(x-3.5,y-3);}
+  else if(type==="dissolved"||type==="let go")g.rect(x-1,y-4,2,8);
+  else if(type==="voyage"){g.moveTo(x,y-4);g.lineTo(x+3.5,y);g.lineTo(x,y+4);g.lineTo(x-3.5,y);}
+  else g.arc(x,y,2.6,0,TAU);
+  g.fill();
+}
+function toggleLife(){
+  lifeHidden=!lifeHidden;lifeKey="";updLife();
+  if(!lifeHidden&&$("life").hidden)msg("No life story yet: follow a form first.");
+}
+$("lifeX").onclick=()=>{lifeHidden=true;updLife();};
+
+// ---- the panel follows the rules of the moment on screen ----
+let uiRules=null;
+function syncUI(){
+  const r=D.rules;if(!r||r===uiRules)return;uiRules=r;
+  const K=P.k+r.gk;if(K!==mxK||r.hue!==mxHue)buildMx(K,r.hue);
+  for(const key of ["rN","force","fhl","beta","dt"]){const s=rngs[key];s.inp.value=r[key];s.val.textContent=s.d.f(r[key]);}
+  paintMx(r.m);
+  if(document.activeElement!==$("seedIn"))$("seedIn").value=r.custom?"custom":r.seed.toString(36);
+  $("bEvo").classList.toggle("act",!!r.evo);
+  uiRules=r;
 }
 
 // ---- loop ----
-const hud=$("hud");let last=performance.now(),acc=0,fps=60,evo=0,evc=0,hudT=0;
-function simStep(){step();if(evo&&++evc>80){evc=0;mutate(0.07);}}
+const hud=$("hud");let last=performance.now(),acc=0,fps=60,hudT=0;
 function updHud(t){
   if(t-hudT<250)return;hudT=t;
-  const c=folN?Math.max(1,coreSize()):0;
-  hud.innerHTML=(fps|0)+" fps · "+n+" particles · "+P.k+" species<br>"+(c?"following · "+c:"free camera");
-  const fb=$("bFol");fb.classList.toggle("act",folN>0);fb.innerHTML=folN?"&#9678; Let go":"&#9678; Follow";
+  const c=D.folN?Math.max(1,coreSize(D.folW,D.folN)):0,K=D.K,g=K-P.k;
+  hud.innerHTML=(fps|0)+" fps · "+n+" particles · "+(g?P.k+" local + "+g+" guest species":P.k+" species")+"<br>"+
+    (c?"following · "+c:"free camera")+(mode==="review"?" · past":"");
+  const fb=$("bFol"),on=mode==="live"&&folN>0;fb.classList.toggle("act",on);fb.innerHTML=on?"&#9678; Let go":"&#9678; Follow";
+  $("bLife").classList.toggle("act",!lifeHidden&&!$("life").hidden);
+  updLife();
 }
 function frame(t){
   requestAnimationFrame(frame);
   let dtR=(t-last)/1000;last=t;if(dtR>0)fps+=(1/dtR-fps)*0.08;if(!(dtR>0))dtR=0;if(dtR>0.1)dtR=0.1;
-  updateCamera(dtR);keyInput();edgeScroll();
-  if(mouse.act)mouseWorld();
-  if(!P.paused){   // 60 steps a second, whatever the display's rate
+  updateCamera(dtR);keyInput();if(mode==="live")edgeScroll();
+  if(mode==="live"){   // 60 steps a second, whatever the display's rate
+    if(mouse.act)mouseWorld();
     acc+=dtR;let s=Math.floor(acc*60+0.3);if(s>2)s=2;
-    for(let i=0;i<s;i++)simStep();acc-=s/60;if(acc>2/60||acc<-0.5/60)acc=0;
-  }
-  renew();   // the centre may have moved by hand: the seam stays out of sight, paused or not
-  if(lost){lost=false;msg("The form dissolved into the soup.");}
+    for(let i=0;i<s;i++)step();acc-=s/60;if(acc>2/60||acc<-0.5/60)acc=0;
+  }else acc=0;
+  if(lost){lost=false;msg("The form dissolved. Drag the timeline back to see it again.");}
+  if(feed.on&&t-feed.t>=100){feed.t=t;feedAt(feed.sx,feed.sy,4);}   // strewing while held
+  displayState();colRgb=colsOf(D.hue).rgb;
   updateView(dtR);hoverUpdate(t);
   buildInstances();REN.render();drawOverlay();updateRing();
   if(audioOn&&actx){
-    let s=0;for(let i=0;i<n;i++)s+=VX[i]*VX[i]+VY[i]*VY[i]+VZ[i]*VZ[i];
+    const liveNow=mode==="live";let s=0;
+    if(liveNow)for(let i=0;i<n;i++)s+=VX[i]*VX[i]+VY[i]*VY[i]+VZ[i]*VZ[i];
     eSm+=((n?s/n:0)-eSm)*0.1;ePk=Math.max(ePk*0.995,eSm,1e-6);
     const Lv=Math.min(1,eSm/ePk),now=actx.currentTime;
     dFilt.frequency.setTargetAtTime(200+Lv*Lv*2000,now,0.25);
-    dGain.gain.setTargetAtTime(P.paused?0:0.045+0.05*Lv,now,0.3);
-    if(!P.paused&&now-lastNote>noteGap){lastNote=now;note(Lv,now);noteGap=(2.6-2*Lv)*(0.6+0.8*Math.random());}
+    dGain.gain.setTargetAtTime(liveNow?0.045+0.05*Lv:0,now,0.3);
+    if(liveNow&&now-lastNote>noteGap){lastNote=now;note(Lv,now);noteGap=(2.6-2*Lv)*(0.6+0.8*Math.random());}
   }
-  updHud(t);
+  updTimeline();updHud(t);syncUI();
 }
 
 // ---- controls wiring ----
 const mModes=[[0,"&#10227; Orbit","Orbit: drag empty space to turn the camera, click a form to follow it, drag a form to tow it. Click to switch to Push (key C)."],
   [1,"&#9995; Push","Push: drag to push the swarm away in a sphere under the cursor; shift- or right-drag drifts. Click to switch to Pull (key C)."],
-  [-1,"&#129522; Pull","Pull: drag to pull the swarm in; shift- or right-drag drifts. Click to switch to Orbit (key C)."]];
-function cycleMouse(){const i=mModes.findIndex(m=>m[0]===mouse.mode),nx=mModes[(i+1)%3],b=$("bMouse");
+  [-1,"&#129522; Pull","Pull: drag to pull the swarm in; shift- or right-drag drifts. Click to switch to Feed (key C)."],
+  [2,"&#127793; Feed","Feed: click to drop a handful of food, hold to strew it, of the species chosen under food; shift- or right-drag drifts. Click to switch to Orbit (key C)."]];
+function cycleMouse(){const i=mModes.findIndex(m=>m[0]===mouse.mode),nx=mModes[(i+1)%mModes.length],b=$("bMouse");
   mouse.mode=nx[0];b.innerHTML=nx[1];b.title=nx[2];b.classList.toggle("act",mouse.mode!==0);hover=null;setCursor();}
 function setAuto(v){cam.auto=v?1:0;$("bOrb").classList.toggle("act",!!cam.auto);$("bOrb").setAttribute("aria-pressed",cam.auto?"true":"false");}
-$("bRand").onclick=()=>randMat();
-$("bReset").onclick=()=>spawn();
-$("bPause").onclick=()=>setPaused(!P.paused);
+function doRandomize(){touch();genSeed(rand32());}
+function doMutate(){touch();mutate(0.25,Math.random);}
+function doEvolve(){touch();evo=!evo;rulesChanged();}
+function doPreset(p){touch();preset(p);}
+function doLoad(){const v=parseInt($("seedIn").value.trim(),36);if(!isNaN(v)){touch();genSeed(v);}}
+function cyclePal(){pal=(pal+1)%pals.length;buildColors();buildMx(mxK,mxHue);buildFood();lifeKey=lifeListKey="";}
+$("bRand").onclick=doRandomize;
+$("bReset").onclick=respawn;
+$("bPause").onclick=togglePlay;
+$("bPlay").onclick=togglePlay;
+$("bLive").onclick=goLive;
 $("bMouse").onclick=cycleMouse;
-document.querySelectorAll(".pre button").forEach(b=>b.onclick=()=>preset(b.dataset.p));
-$("bMut").onclick=()=>mutate(0.25);
-$("bEvo").onclick=function(){evo^=1;this.classList.toggle("act",!!evo);};
-$("bPal").onclick=()=>{pal=(pal+1)%pals.length;buildColors();buildMx();};
+document.querySelectorAll(".pre button").forEach(b=>b.onclick=()=>doPreset(b.dataset.p));
+$("bMut").onclick=doMutate;
+$("bEvo").onclick=doEvolve;
+$("bPal").onclick=cyclePal;
 $("bAud").onclick=audioToggle;
 $("bRng").onclick=randSettings;
 $("bDef").onclick=resetSettings;
 $("bFol").onclick=toggleFollow;
+$("bFeed").onclick=feedPortion;
+$("bLife").onclick=toggleLife;
+$("bTravel").onclick=travel;
+$("bMeet").onclick=newMeeting;
 $("bOrb").onclick=()=>setAuto(!cam.auto);
 $("bView").onclick=resetView;
 function snap(){
@@ -1188,21 +1851,29 @@ function snap(){
     t=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19).replace(/[-:]/g,"").replace("T","-");
   a.download="abyssus_"+($("seedIn").value||"shot")+"_"+t+".png";a.href=cv.toDataURL("image/png");a.click();}
 $("bSnap").onclick=snap;
-$("bSeed").onclick=()=>{const v=parseInt($("seedIn").value.trim(),36);if(!isNaN(v))genSeed(v);};
-$("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("bSeed").click();});
+$("bSeed").onclick=doLoad;
+$("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")doLoad();});
 addEventListener("keydown",e=>{
   shiftKey=e.shiftKey;
-  if(e.target.tagName==="INPUT"||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.key.startsWith("Arrow")){held.add(e.key);e.preventDefault();return;}
-  const c=e.key.toLowerCase();
-  if(c===" "){setPaused(!P.paused);e.preventDefault();}
-  else if(c==="r")randMat();else if(c==="m")mutate(0.25);
-  else if(c==="e")$("bEvo").click();else if(c==="p")$("bPal").click();
-  else if(c==="n")spawn();else if(c==="a")audioToggle();else if(c==="s")snap();
+  const tg=e.target,k=e.key;
+  if(tg.tagName==="INPUT"&&tg.type!=="range")return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if($("about").classList.contains("show")){if(k==="Escape"||k==="i")$("about").classList.remove("show");return;}
+  if(k.startsWith("Arrow")){if(tg.tagName!=="INPUT"){held.add(k);e.preventDefault();$("hint").style.opacity=0;}return;}
+  if((k===" "||k==="Enter")&&tg.tagName==="BUTTON")return;
+  const c=k.toLowerCase();
+  if(k===" "){togglePlay();e.preventDefault();}
+  else if(k===","||k==="<")stepTime(e.shiftKey?-10:-1);
+  else if(k==="."||k===">")stepTime(e.shiftKey?10:1);
+  else if(k==="Escape")unfollow();
+  else if(c==="r")doRandomize();else if(c==="m")doMutate();
+  else if(c==="e")doEvolve();else if(c==="p")cyclePal();
+  else if(c==="n")respawn();else if(c==="a")audioToggle();else if(c==="s")snap();
   else if(c==="c")cycleMouse();else if(c==="f")toggleFollow();
+  else if(c==="g")feedPortion();else if(c==="t")travel();else if(c==="j")toggleLife();
+  else if(c==="l")goLive();
   else if(c==="o")setAuto(!cam.auto);else if(c==="0")resetView();
-  else if(c==="i")$("about").classList.toggle("show");
-  else if(c==="escape")$("about").classList.remove("show");
+  else if(c==="i")$("about").classList.add("show");
   else if(c==="h")($("ui").classList.contains("hide")?$("tog"):$("x")).click();
 });
 addEventListener("keyup",e=>{shiftKey=e.shiftKey;held.delete(e.key);});
@@ -1217,9 +1888,9 @@ $("x").onclick=hideUI;
 $("tog").onclick=()=>{$("ui").classList.remove("hide");$("tog").style.display="none";armHide();};
 
 // ---- boot ----
-if(COARSE)$("hint").innerHTML="drag to orbit &middot; tap a form to follow it &middot; drag it to tow &middot; pinch to dive &middot; two fingers to drift";
-initRenderer();bindPointer();buildColors();setAuto(cam.auto);camBasis();
-randMat();spawn();
+if(COARSE)$("hint").innerHTML="drag to orbit &middot; tap a form to follow it &middot; drag it to tow &middot; pinch to dive &middot; rewind on the timeline";
+initRenderer();bindPointer();setAuto(cam.auto);camBasis();
+seed=rand32();gk=0;hue=homeHue(P.k);buildColors();genSeed(seed);newWorld();buildMx();buildFood();
 setTimeout(()=>$("hint").style.opacity=0,9000);
 requestAnimationFrame(frame);
 </script>
