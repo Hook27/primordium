@@ -1,0 +1,7 @@
+# GitHub Pages builds this site with Jekyll, which publishes every file in the repository.
+# capuz/ holds Navis Zero, a C program for the CardputerZero: it belongs in the repository,
+# not on the website. CNAME only names the domain: GitHub leaves it out by default, and a list
+# of our own has to say so again.
+exclude:
+  - CNAME
+  - capuz
