@@ -18,7 +18,7 @@ Each world is a single HTML file: no libraries, no build step, no network, no as
 | [Sturnus](sturnus.html) | murmuration | **Alignment** | A flock where each bird watches its seven nearest neighbours and turns as one. |
 | [Vivarium](vivarium.html) | xenobiology | **Forces · game** | Primordium as a hunt: the simulation is measured, classified into twelve archetypes and collected. |
 | [Navis](navis.html) | particle life voyage | **Forces · voyage** | Primordium without edges: follow a creature, tow it, feed it, take it to other worlds, and rewind the last minute exactly. |
-| [Abyssus](abyssus.html) | particle life in depth | **Forces · depth** | Primordium with a third dimension: lit spheres in a foggy deep without walls become balls, skins around cores and hollow shells, seen through a lens with depth of field. |
+| [Abyssus](abyssus.html) | particle life in depth | **Forces · depth** | Primordium with a third dimension: lit spheres become balls, skins around cores and hollow shells. Follow one through a deep that travels with the camera, tow it by hand, and watch through a lens with depth of field. |
 
 ## Four kinds of emergence
 
@@ -110,21 +110,35 @@ there is always new soup ahead.
 Abyssus runs Primordium's force law unchanged, but in three dimensions: distances are measured through
 space, the grid looks at 27 neighbouring cells instead of 9, and a seed gives the same matrix as in
 Primordium and Navis. With room to turn, the flat cells become balls, skins wrapped around a core of
-another species, hollow shells, coiling chains and tumbling spirals.
+another species, hollow shells, coiling chains and tumbling spirals. Like Navis, it is a voyage.
 
-- **A deep without walls** — the world is a cube that wraps on all six faces (a 3-torus), holding
-  3000 particles by default. What is drawn is a ball around the point the camera circles, built from every
-  periodic image of a particle that falls inside it and faded out at its rim, so the seams never show.
-  Drift the camera (shift- or right-drag, two fingers) and the world comes along.
-- **Orbit and dive** — drag to circle the centre (with a little inertia), scroll or pinch to dive in;
-  the camera turns slowly by itself when left alone. In *Push* / *Pull* mode, dragging stirs the swarm in
-  a sphere under the cursor, at the depth of the centre.
+- **A deep that travels with you** — the world is a cube that wraps on all six faces (a 3-torus),
+  holding 4600 particles (2600 on touch screens, in a smaller cube), and always centred on the camera.
+  Whatever drifts past its far side comes back on the opposite side as fresh primordial soup: a new
+  species, at rest. What is drawn is a ball around the centre that fades out before the seam, so the
+  renewal is never in sight and there is always new water ahead. The particle count never changes.
+- **Follow** — click a form (or press `f` for the largest near the centre) and the camera keeps it at
+  the centre of its orbit, with the lens focused on it. A form is a group of particles each within 0.42
+  interaction radii of the next. It is recognised again four times a second as Navis does it: every
+  particle carries a bond that grows while it stays and fades while it is away, and the form is the
+  cluster with the strongest bond. So a form that brushes past another and parts again stays itself, and
+  only a lasting merger slowly becomes the form.
+- **A calm camera** — Navis' camera in three dimensions: a tight tracker irons out the jumps of a
+  changing membership, and the centre glides after it with a calm zone in the middle, the form's velocity
+  averaged over 0.4 s and speed changes eased. Close in, the view leans toward a form that runs ahead.
+- **Tow** — drag a form and every particle in it gets the same push across the view, so its shape and its
+  own motion stay intact, and it keeps its own depth. Towing to the edge of the screen carries the view
+  along; once released, the camera follows it. Shift + arrows tow the form you follow.
+- **Orbit, dive and drift** — drag empty space to circle the centre (with a little inertia), scroll or
+  pinch to dive in; the camera turns slowly by itself when left alone. Drift by hand with shift- or
+  right-drag, two fingers or the arrow keys (that lets go of the form). In *Push* / *Pull* mode, dragging
+  stirs the swarm in a sphere under the cursor, at the depth of the centre.
 - **How the depth is drawn** — lit spheres (each particle is a square that its shader paints as a ball
   with a diffuse light, a glint and a rim), sorted far to near; fog that dims and cools what is far;
-  depth of field focused on the orbit's centre, where out-of-focus particles open into dimmer discs with a
-  brighter edge, like lens bokeh; HDR bloom; short streaks along each particle's motion (the flat worlds'
-  fading trails would smear as the camera turns); and *marine snow*, motes outside the physics that only
-  give parallax in empty water.
+  depth of field focused on the followed form (or the centre), where out-of-focus particles open into
+  dimmer discs with a brighter edge, like lens bokeh; HDR bloom; short streaks along each particle's motion
+  (the flat worlds' fading trails would smear as the camera turns); and *marine snow*, motes outside the
+  physics that only give parallax in empty water.
 - **The lens** — *fog*, *depth of field* and *glow* have their own sliders, next to Primordium's eight.
 
 ## Shared features
@@ -156,11 +170,14 @@ Every world except Vivarium carries the same kit:
   displacement per step instead of velocity), a ring of 600
   snapshots for exact rewind (interpolated for smooth scrubbing), fixed 60 steps/s drawn in between
   steps for even motion, and BFS over the spatial hash to find and re-identify forms.
-- **Abyssus** — Primordium's step in 3D at a fixed 60 steps/s on the CPU, with the particles counting-sorted
-  by grid cell every step so that each cell's neighbours lie side by side in memory, and the wrap folded
-  into a per-cell shift instead of a test per pair. Drawn with WebGL2: instanced sphere impostors stretched
-  into streaks, depth-sorted on the CPU and blended far to near into an HDR target, then a bloom pyramid, a
-  tone map and dithering. Without WebGL2 it falls back to Canvas sprites in the same order (`?2d` forces it).
+- **Abyssus** — Primordium's step in 3D at a fixed 60 steps/s on the CPU. The grid is laid over the cube
+  around the camera's centre, and the particles are counting-sorted by cell every step so that each cell's
+  neighbours lie side by side in memory, with the wrap folded into a per-cell shift instead of a test per
+  pair. Because the sort reorders the arrays, every particle carries a lasting id: forms are lists of ids,
+  and the bonds go by id. Forms are found by BFS over the same grid. Drawn with WebGL2: instanced sphere
+  impostors stretched into streaks, depth-sorted on the CPU and blended far to near into an HDR target,
+  then a bloom pyramid, a tone map and dithering; the brackets around a form are a 2D overlay. Without
+  WebGL2 it falls back to Canvas sprites in the same order (`?2d` forces it).
 - **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free.
 
 Pure vanilla JavaScript and the Canvas / WebGL2 / Web Audio APIs. Nothing else.
