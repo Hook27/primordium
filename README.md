@@ -1,12 +1,12 @@
 # Primordia
 
-**A cabinet of emergence** — eight self-contained toys where a handful of tiny rules become something that looks alive.
+**A cabinet of emergence** — nine self-contained toys where a handful of tiny rules become something that looks alive.
 
 🌐 **Live:** [primordium.nondumsc.io](https://primordium.nondumsc.io/)
 
 Each world is a single HTML file: no libraries, no build step, no network, no assets. Open one in any modern browser and it just runs. Together they are a small museum of the ways order makes itself — out of **forces**, out of **scent-trails**, and out of **alignment**.
 
-## The eight worlds
+## The nine worlds
 
 | World | Subtitle | Mechanism | What emerges |
 |-------|----------|-----------|--------------|
@@ -18,10 +18,11 @@ Each world is a single HTML file: no libraries, no build step, no network, no as
 | [Sturnus](sturnus.html) | murmuration | **Alignment** | A flock where each bird watches its seven nearest neighbours and turns as one. |
 | [Vivarium](vivarium.html) | xenobiology | **Forces · game** | Primordium as a hunt: the simulation is measured, classified into twelve archetypes and collected. |
 | [Navis](navis.html) | particle life voyage | **Forces · voyage** | Primordium without edges: follow a creature, tow it, feed it, take it to other worlds, and rewind the last minute exactly. |
+| [Abyssus](abyssus.html) | particle life in depth | **Forces · depth** | Primordium with a third dimension: lit spheres in a foggy deep without walls become balls, skins around cores and hollow shells, seen through a lens with depth of field. |
 
 ## Four kinds of emergence
 
-- **Forces** — particles act on each other directly through an asymmetric attraction/repulsion matrix. Structure is a balance of pulls. *(Primordium, Primordium II, Navis)*
+- **Forces** — particles act on each other directly through an asymmetric attraction/repulsion matrix. Structure is a balance of pulls. *(Primordium, Primordium II, Navis, Abyssus)*
 - **Growth** — no agents at all: a continuous field rises and falls under a local growth rule (a ring-shaped neighbourhood fed through a bell curve). Creatures are standing waves that keep themselves alive. *(Lenia)*
 - **Stigmergy** — agents never sense each other; they only read and write an environmental field that diffuses and evaporates. The trail is the memory. *(Mycelia, Formica)*
 - **Alignment** — agents copy their neighbours' heading from moment to moment, with no field and no memory. Collective motion is the whole point. *(Sturnus)*
@@ -104,6 +105,28 @@ there is always new soup ahead.
   flights of the fastest forms, it cuts camera jerk 10–50× for ordinary fast forms and 3–13× for the
   wildest ones, against tight following.
 
+## Abyssus: the deep world
+
+Abyssus runs Primordium's force law unchanged, but in three dimensions: distances are measured through
+space, the grid looks at 27 neighbouring cells instead of 9, and a seed gives the same matrix as in
+Primordium and Navis. With room to turn, the flat cells become balls, skins wrapped around a core of
+another species, hollow shells, coiling chains and tumbling spirals.
+
+- **A deep without walls** — the world is a cube that wraps on all six faces (a 3-torus), holding
+  3000 particles by default. What is drawn is a ball around the point the camera circles, built from every
+  periodic image of a particle that falls inside it and faded out at its rim, so the seams never show.
+  Drift the camera (shift- or right-drag, two fingers) and the world comes along.
+- **Orbit and dive** — drag to circle the centre (with a little inertia), scroll or pinch to dive in;
+  the camera turns slowly by itself when left alone. In *Push* / *Pull* mode, dragging stirs the swarm in
+  a sphere under the cursor, at the depth of the centre.
+- **How the depth is drawn** — lit spheres (each particle is a square that its shader paints as a ball
+  with a diffuse light, a glint and a rim), sorted far to near; fog that dims and cools what is far;
+  depth of field focused on the orbit's centre, where out-of-focus particles open into dimmer discs with a
+  brighter edge, like lens bokeh; HDR bloom; short streaks along each particle's motion (the flat worlds'
+  fading trails would smear as the camera turns); and *marine snow*, motes outside the physics that only
+  give parallax in empty water.
+- **The lens** — *fog*, *depth of field* and *glow* have their own sliders, next to Primordium's eight.
+
 ## Shared features
 
 Every world except Vivarium carries the same kit:
@@ -133,6 +156,11 @@ Every world except Vivarium carries the same kit:
   displacement per step instead of velocity), a ring of 600
   snapshots for exact rewind (interpolated for smooth scrubbing), fixed 60 steps/s drawn in between
   steps for even motion, and BFS over the spatial hash to find and re-identify forms.
+- **Abyssus** — Primordium's step in 3D at a fixed 60 steps/s on the CPU, with the particles counting-sorted
+  by grid cell every step so that each cell's neighbours lie side by side in memory, and the wrap folded
+  into a per-cell shift instead of a test per pair. Drawn with WebGL2: instanced sphere impostors stretched
+  into streaks, depth-sorted on the CPU and blended far to near into an HDR target, then a bloom pyramid, a
+  tone map and dithering. Without WebGL2 it falls back to Canvas sprites in the same order (`?2d` forces it).
 - **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free.
 
 Pure vanilla JavaScript and the Canvas / WebGL2 / Web Audio APIs. Nothing else.
