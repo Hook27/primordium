@@ -158,6 +158,8 @@ another species, hollow shells, coiling chains and tumbling spirals. Like Navis,
   (the flat worlds' fading trails would smear as the camera turns); and *marine snow*, motes outside the
   physics that only give parallax in empty water.
 - **The lens** — *fog*, *depth of field* and *glow* have their own sliders, next to Primordium's eight.
+- **Auto quality** — on slower graphics chips the deep is drawn with fewer pixels, and with more again
+  once frames come easily; a switch in the panel turns it off.
 
 ## Shared features
 
@@ -202,7 +204,11 @@ Every world except Vivarium carries the same kit:
   depth-sorted on the CPU and blended far to near into an HDR target, then a bloom pyramid, a tone map and
   dithering; the brackets around a form and the food rings are a 2D overlay, and picking uses a grid of its
   own over the moment on screen, live or past. Without WebGL2 it falls back to Canvas sprites in the same
-  order (`?2d` forces it).
+  order (`?2d` forces it). *Auto quality* watches the frame rate against the processor's own work per
+  frame: when frames come too slowly while the processor has time to spare, the deep is drawn with fewer
+  pixels (in steps down to about half the resolution, the overlay staying sharp) and with more again after
+  6 s of easy frames, waiting a minute after a step up that did not hold; when the processor is the
+  bottleneck it says once that fewer particles will help. Save PNG always renders at full resolution.
 - **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free.
 
 Pure vanilla JavaScript and the Canvas / WebGL2 / Web Audio APIs. Nothing else.

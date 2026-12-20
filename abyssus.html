@@ -165,6 +165,7 @@
   <div class="btns">
     <button id="bOrb" title="The camera slowly circles its centre by itself whenever you let go (key O).">&#8635; Auto-orbit</button>
     <button id="bView" title="Back to the starting angle and distance; the centre stays where it is (key 0).">&#8982; Reset view</button>
+    <button id="bQual" class="act" style="grid-column:1/3" aria-pressed="true" title="Auto quality: when the graphics chip cannot keep up, the deep is drawn with fewer pixels, and with more again once it can. Off: always full resolution. Save PNG is always full resolution.">&#9680; Auto quality</button>
   </div>
   <div id="lens"></div>
   <div class="lbl" style="margin-top:9px">keys &middot; space , . l &middot; r m e p a n c f g t j o 0 h &middot; arrows</div>
@@ -262,6 +263,10 @@
       trails of the flat worlds, which would smear as the camera turns.</li>
     <li><b>Marine snow</b> &mdash; faint motes that take no part in the physics; they are there so you
       feel the parallax when the camera moves through empty water.</li>
+    <li><b>Auto quality</b> &mdash; when the graphics chip cannot keep up, the deep is drawn with fewer
+      pixels (down to about half the resolution) and with more again once it can; the panel's
+      <b>Auto quality</b> switch turns it off. When the processor is what cannot keep up, fewer particles
+      help instead. Save PNG is always full resolution.</li>
   </ul>
   <h3>Make it yours</h3>
   <p><b>Mutate</b> nudges the rules; <b>Evolve</b> keeps mutating. Drag a matrix cell up or down to
@@ -907,12 +912,47 @@ function resetView(){cam.yaw=CAM0.yaw;cam.pitch=CAM0.pitch;cam.tdist=CAM0.dist;c
 // ---- the canvas and its size ----
 let cv=$("c"),W=1,H=1,DPR=1,Fpx=1;
 const ov=$("ov"),octx=ov.getContext("2d");
+// ---- automatic quality ----
+// When frames come too slowly while the processor still has time to spare, it is the drawing that cannot
+// keep up: then the deep is drawn with fewer pixels (the browser scales the picture up), in steps down to
+// about half the resolution, and with more again once frames come easily. When the processor is the one
+// that cannot keep up, fewer pixels would not help: that is said once. The overlay stays sharp.
+const QL=[1,0.8,0.65,0.5,0.4];
+const qual={auto:true,level:0,ft:0,cpu:0,frames:0,good:0,skip:0,upAt:-1e9,block:0,said:false};
+let BDPR=1;
+const effDPR=l=>Math.max(Math.min(0.6,BDPR),BDPR*QL[l]);   // never coarser than 0.6 pixels per css pixel
 function sizeCanvas(){
-  DPR=Math.min(2,window.devicePixelRatio||1);
+  BDPR=Math.min(2,window.devicePixelRatio||1);DPR=effDPR(qual.level);
   W=Math.max(1,Math.round(innerWidth*DPR));H=Math.max(1,Math.round(innerHeight*DPR));
-  cv.width=W;cv.height=H;ov.width=W;ov.height=H;Fpx=(H/2)/Math.tan(FOV/2);
+  cv.width=W;cv.height=H;ov.width=Math.round(innerWidth*BDPR);ov.height=Math.round(innerHeight*BDPR);
+  Fpx=(H/2)/Math.tan(FOV/2);
+  qual.skip=2000;qual.ft=qual.cpu=qual.frames=0;   // judge again once 2 s of frames have settled
 }
 function fcss(){return Fpx/DPR;}
+function setQuality(l){if(l===qual.level)return;qual.level=l;sizeCanvas();REN.resize();}
+function qualDown(){const e=effDPR(qual.level);for(let l=qual.level+1;l<QL.length;l++)if(effDPR(l)<e-1e-6){setQuality(l);return true;}return false;}
+function qualUp(){const e=effDPR(qual.level);for(let l=qual.level-1;l>=0;l--)if(effDPR(l)>e+1e-6){setQuality(l);return true;}return false;}
+// once per frame: the time since the last frame and the processor's own work in it (ms)
+function qualityTick(t,ft,cpu){
+  if(!qual.auto||document.hidden||!(ft>0)||ft>1000)return;
+  if(qual.skip>0){qual.skip-=ft;return;}
+  qual.ft+=ft;qual.cpu+=cpu;qual.frames++;
+  if(qual.ft<1500)return;
+  const f=1000*qual.frames/qual.ft,share=qual.cpu/qual.ft;qual.ft=qual.cpu=qual.frames=0;
+  if(f<48){
+    qual.good=0;
+    if(share<0.6){if(qualDown()&&t-qual.upAt<5000)qual.block=t+60000;}   // straight back down after a step up: wait a minute before trying again
+    else if(mode==="live"&&!qual.said){qual.said=true;
+      msg("This device is working hard to keep up with "+n+" particles. Fewer particles (the slider) make it smoother.");}
+  }else if(f>57){
+    if(++qual.good>=4&&t>qual.block&&qualUp()){qual.good=0;qual.upAt=t;}   // easy for 6 s: a step finer
+  }else qual.good=0;
+}
+function setAutoQual(v){
+  qual.auto=v;qual.good=0;qual.block=0;const b=$("bQual");b.classList.toggle("act",v);b.setAttribute("aria-pressed",v?"true":"false");
+  if(!v)setQuality(0);
+  msg(v?"Auto quality: fewer pixels whenever the drawing cannot keep up.":"Full resolution, always.");
+}
 
 // ---- what is drawn this frame: every particle inside the ball, sorted far to near ----
 let inst=new Float32Array(8*4096),instS=new Float32Array(8*4096),keys=new Float64Array(4096),mInst=0;
@@ -1560,7 +1600,7 @@ function brackets(list,cnt,w,col,lw){
   octx.stroke();BX.x=bx;BX.y=by;BX.ok=true;
 }
 function drawOverlay(){
-  octx.setTransform(DPR,0,0,DPR,0,0);octx.clearRect(0,0,innerWidth,innerHeight);
+  octx.setTransform(BDPR,0,0,BDPR,0,0);octx.clearRect(0,0,innerWidth,innerHeight);
   if(hover&&!tow.on&&!drag)brackets(hover.ids,hover.n,null,"rgba(170,158,255,.45)",1);
   if(D.folN)brackets(D.fol,D.folN,D.folW,tow.on?"rgba(255,210,74,.95)":"rgba(170,158,255,.9)",1.5);
   if(tow.on&&BX.ok){octx.strokeStyle="rgba(255,210,74,.55)";octx.lineWidth=1;octx.setLineDash([3,4]);
@@ -1779,7 +1819,8 @@ const hud=$("hud");let last=performance.now(),acc=0,fps=60,hudT=0;
 function updHud(t){
   if(t-hudT<250)return;hudT=t;
   const c=D.folN?Math.max(1,coreSize(D.folW,D.folN)):0,K=D.K,g=K-P.k;
-  hud.innerHTML=(fps|0)+" fps · "+n+" particles · "+(g?P.k+" local + "+g+" guest species":P.k+" species")+"<br>"+
+  hud.innerHTML=(fps|0)+" fps · "+(DPR<BDPR-1e-6?Math.round(DPR/BDPR*100)+"% resolution · ":"")+n+" particles · "+
+    (g?P.k+" local + "+g+" guest species":P.k+" species")+"<br>"+
     (c?"following · "+c:"free camera")+(mode==="review"?" · past":"");
   const fb=$("bFol"),on=mode==="live"&&folN>0;fb.classList.toggle("act",on);fb.innerHTML=on?"&#9678; Let go":"&#9678; Follow";
   $("bLife").classList.toggle("act",!lifeHidden&&!$("life").hidden);
@@ -1787,6 +1828,7 @@ function updHud(t){
 }
 function frame(t){
   requestAnimationFrame(frame);
+  const c0=performance.now(),ftRaw=t-last;
   let dtR=(t-last)/1000;last=t;if(dtR>0)fps+=(1/dtR-fps)*0.08;if(!(dtR>0))dtR=0;if(dtR>0.1)dtR=0.1;
   updateCamera(dtR);keyInput();if(mode==="live")edgeScroll();
   if(mode==="live"){   // 60 steps a second, whatever the display's rate
@@ -1798,7 +1840,9 @@ function frame(t){
   if(feed.on&&t-feed.t>=100){feed.t=t;feedAt(feed.sx,feed.sy,4);}   // strewing while held
   displayState();colRgb=colsOf(D.hue).rgb;
   updateView(dtR);hoverUpdate(t);
-  buildInstances();REN.render();drawOverlay();updateRing();
+  buildInstances();const cpu=performance.now()-c0;
+  REN.render();drawOverlay();updateRing();
+  qualityTick(t,ftRaw,cpu);
   if(audioOn&&actx){
     const liveNow=mode==="live";let s=0;
     if(liveNow)for(let i=0;i<n;i++)s+=VX[i]*VX[i]+VY[i]*VY[i]+VZ[i]*VZ[i];
@@ -1845,11 +1889,14 @@ $("bTravel").onclick=travel;
 $("bMeet").onclick=newMeeting;
 $("bOrb").onclick=()=>setAuto(!cam.auto);
 $("bView").onclick=resetView;
+$("bQual").onclick=()=>setAutoQual(!qual.auto);
 function snap(){
+  const lv=qual.level;setQuality(0);   // always at full resolution
   buildInstances();REN.render();   // draw and read back in the same task, so the frame is still there
   const a=document.createElement("a"),
     t=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19).replace(/[-:]/g,"").replace("T","-");
-  a.download="abyssus_"+($("seedIn").value||"shot")+"_"+t+".png";a.href=cv.toDataURL("image/png");a.click();}
+  a.download="abyssus_"+($("seedIn").value||"shot")+"_"+t+".png";a.href=cv.toDataURL("image/png");a.click();
+  setQuality(lv);}
 $("bSnap").onclick=snap;
 $("bSeed").onclick=doLoad;
 $("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")doLoad();});
