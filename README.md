@@ -18,7 +18,7 @@ Each world is a single HTML file: no libraries, no build step, no network, no as
 | [Sturnus](sturnus.html) | murmuration | **Alignment** | A flock where each bird watches its seven nearest neighbours and turns as one. |
 | [Vivarium](vivarium.html) | xenobiology | **Forces · game** | Primordium as a hunt: the simulation is measured, classified into twelve archetypes and collected. |
 | [Navis](navis.html) | particle life voyage | **Forces · voyage** | Primordium without edges: follow a creature, tow it, feed it, take it to other worlds, and rewind the last minute exactly. |
-| [Abyssus](abyssus.html) | particle life in depth | **Forces · depth** | Primordium with a third dimension: lit spheres become balls, skins around cores and hollow shells. Follow one through a deep that travels with the camera, tow it by hand, and watch through a lens with depth of field. |
+| [Abyssus](abyssus.html) | particle life in depth | **Forces · depth** | Primordium with a third dimension: lit spheres become balls, skins around cores and hollow shells. Follow one through a deep that travels with the camera, tow it, feed it, take it to other worlds, read its life story and rewind the last minute exactly. |
 
 ## Four kinds of emergence
 
@@ -129,6 +129,24 @@ another species, hollow shells, coiling chains and tumbling spirals. Like Navis,
 - **Tow** — drag a form and every particle in it gets the same push across the view, so its shape and its
   own motion stay intact, and it keeps its own depth. Towing to the edge of the screen carries the view
   along; once released, the camera follows it. Shift + arrows tow the form you follow.
+- **Feed** — `g` drops two dozen particles of food in a spherical shell around the followed form; in
+  *Feed* mode the mouse strews it at the depth of the centre. Food is one species or a mix, and it is
+  never made: particles far out of sight are fetched and set down at rest.
+- **Travel** — `t` takes the followed form to a new world: new rules from a new seed, and fresh soup all
+  around a clear zone. Among its own particles the form keeps the rules of its old world and its colours
+  (the locals get colours in between). How guests and locals treat each other, the *meeting*, is rolled
+  from the world's own generator, and *Meeting* rolls another. The soup is the locals', so the guests are
+  never renewed. Travel on and every species the form then holds goes along: up to 8 guest species next
+  to up to 8 local ones, in one matrix of up to 16×16.
+- **Rewind** — the last minute is kept. Pause and drag the timeline back to look at the past (orbit, zoom
+  and drift while you look); press play and time flows on from that moment. An untouched world replays
+  bit for bit, Evolve included; touch anything in the past (follow, tow, feed, stir, drift, change a rule)
+  and history takes another course from there.
+- **Life story** — while you follow a form, a card tells its life: its age, its size over time in the
+  colours of its species, how much of it is still the form you picked, and the events, recognised as they
+  happen: brushing past other forms, merging, splitting, being swallowed by a larger mass, meals (and, five
+  seconds on, how much of a meal it took in), voyages, being let go and dissolving. Rewind, and the story
+  winds back with you; replay, and the same story is written again.
 - **Orbit, dive and drift** — drag empty space to circle the centre (with a little inertia), scroll or
   pinch to dive in; the camera turns slowly by itself when left alone. Drift by hand with shift- or
   right-drag, two fingers or the arrow keys (that lets go of the form). In *Push* / *Pull* mode, dragging
@@ -173,11 +191,18 @@ Every world except Vivarium carries the same kit:
 - **Abyssus** — Primordium's step in 3D at a fixed 60 steps/s on the CPU. The grid is laid over the cube
   around the camera's centre, and the particles are counting-sorted by cell every step so that each cell's
   neighbours lie side by side in memory, with the wrap folded into a per-cell shift instead of a test per
-  pair. Because the sort reorders the arrays, every particle carries a lasting id: forms are lists of ids,
-  and the bonds go by id. Forms are found by BFS over the same grid. Drawn with WebGL2: instanced sphere
-  impostors stretched into streaks, depth-sorted on the CPU and blended far to near into an HDR target,
-  then a bloom pyramid, a tone map and dithering; the brackets around a form are a 2D overlay. Without
-  WebGL2 it falls back to Canvas sprites in the same order (`?2d` forces it).
+  pair. Within a cell they go in order of a lasting id, so every sum of forces depends on the state alone
+  and replays are exact; forms, tow lists and bonds go by id too, and forms are found by BFS over the same
+  grid. Every random choice of the step comes from the world's own generator, whose state is part of every
+  snapshot. History holds a picture every 0.2 s (positions by id as 16-bit integers relative to the centre,
+  species, the followed form, the rules and how far the life story had come) and the exact state every
+  second, and every 0.2 s while the world is being touched; to continue from a picture, the last exact
+  state before it is restored and the untouched steps in between (at most 59) are computed again. A minute
+  of history takes about 18 MB. Drawn with WebGL2: instanced sphere impostors stretched into streaks,
+  depth-sorted on the CPU and blended far to near into an HDR target, then a bloom pyramid, a tone map and
+  dithering; the brackets around a form and the food rings are a 2D overlay, and picking uses a grid of its
+  own over the moment on screen, live or past. Without WebGL2 it falls back to Canvas sprites in the same
+  order (`?2d` forces it).
 - **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free.
 
 Pure vanilla JavaScript and the Canvas / WebGL2 / Web Audio APIs. Nothing else.
