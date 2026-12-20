@@ -1,0 +1,1227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Abyssus · particle life in depth</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Cdefs%3E%3CradialGradient%20id='g'%3E%3Cstop%20offset='0'%20stop-color='%237d6bff'%20stop-opacity='.45'/%3E%3Cstop%20offset='1'%20stop-color='%237d6bff'%20stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%2305060a'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='14'%20fill='url(%23g)'/%3E%3Ccircle%20cx='16.00'%20cy='10.80'%20r='1.70'%20fill='%237d6bff'%20fill-opacity='0.45'/%3E%3Ccircle%20cx='22.79'%20cy='12.32'%20r='1.92'%20fill='%237d6bff'%20fill-opacity='0.53'/%3E%3Ccircle%20cx='9.21'%20cy='12.32'%20r='1.92'%20fill='%237d6bff'%20fill-opacity='0.53'/%3E%3Ccircle%20cx='25.60'%20cy='16.00'%20r='2.45'%20fill='%237d6bff'%20fill-opacity='0.72'/%3E%3Ccircle%20cx='16.0'%20cy='13.6'%20r='2.3'%20fill='%23b9afff'/%3E%3Ccircle%20cx='13.9'%20cy='17.4'%20r='2.3'%20fill='%23b9afff'/%3E%3Ccircle%20cx='18.1'%20cy='17.4'%20r='2.3'%20fill='%23b9afff'/%3E%3Ccircle%20cx='6.40'%20cy='16.00'%20r='2.45'%20fill='%237d6bff'%20fill-opacity='0.73'/%3E%3Ccircle%20cx='22.79'%20cy='19.68'%20r='2.98'%20fill='%237d6bff'%20fill-opacity='0.92'/%3E%3Ccircle%20cx='9.21'%20cy='19.68'%20r='2.98'%20fill='%237d6bff'%20fill-opacity='0.92'/%3E%3Ccircle%20cx='16.00'%20cy='21.20'%20r='3.20'%20fill='%237d6bff'%20fill-opacity='1.00'/%3E%3C/svg%3E">
+<style>
+  :root{--g:#8f80ff}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#04050b;color:#dde0ff;
+    font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}
+  #c{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}
+  #c.can-grab{cursor:grab}#c.grabbing{cursor:grabbing}#c.panning{cursor:move}#c.stir{cursor:crosshair}
+  #vig{position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(125% 125% at 50% 45%,transparent 55%,rgba(0,0,0,.85) 100%)}
+  #ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+  #ring{position:fixed;left:0;top:0;border-radius:50%;pointer-events:none;display:none;
+    border:1px solid rgba(255,160,110,.55);box-shadow:0 0 24px rgba(255,160,110,.18) inset;transform:translate(-50%,-50%)}
+  #ring.pull{border-color:rgba(120,220,255,.55);box-shadow:0 0 24px rgba(120,220,255,.18) inset}
+  #ui{position:fixed;top:12px;left:12px;width:266px;max-height:calc(100% - 24px);overflow:auto;
+    background:rgba(10,10,24,.72);backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px);
+    border:1px solid rgba(143,128,255,.2);border-radius:14px;padding:9px 12px;
+    box-shadow:0 12px 44px rgba(0,0,0,.55);transition:transform .25s;z-index:4}
+  #ui.hide{transform:translateX(-290px)}
+  #ui::-webkit-scrollbar{width:6px}#ui::-webkit-scrollbar-thumb{background:#262448;border-radius:3px}
+  h1{font-size:13px;letter-spacing:2px;color:var(--g);font-weight:700}
+  .sub{font-size:9px;opacity:.55;margin:2px 0 5px;line-height:1.4}
+  .sub span{cursor:pointer;color:var(--g)}
+  .row{display:flex;justify-content:space-between;align-items:baseline;margin:5px 0 1px;font-size:10px;opacity:.82}
+  .row b{color:#fff;font-weight:600;opacity:.92;font-size:10px}
+  input[type=range]{width:100%;height:4px;-webkit-appearance:none;appearance:none;
+    background:#22213f;border-radius:3px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;
+    background:var(--g);cursor:pointer;box-shadow:0 0 9px var(--g)}
+  input[type=range]::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;
+    background:var(--g);cursor:pointer;box-shadow:0 0 9px var(--g)}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:7px}
+  button{font-family:inherit;font-size:10px;color:#e6e3ff;background:#17162f;
+    border:1px solid rgba(143,128,255,.25);border-radius:7px;padding:5px 4px;cursor:pointer;transition:.15s}
+  button:hover{background:#211f42;border-color:var(--g)}
+  button:active{transform:translateY(1px)}
+  .pri{background:linear-gradient(180deg,#5d4de0,#3b2f9e);border-color:#9d90ff;color:#f1eeff;font-weight:600}
+  .pre{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+  .pre button{flex:1 1 30%;padding:4px 4px;font-size:10px}
+  .mini{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-top:5px}
+  .mini button{padding:5px 3px;font-size:10px}
+  .act{background:#4a3cc2;border-color:#a397ff;color:#f1eeff}
+  .seed{display:flex;gap:5px;margin-top:6px;align-items:center;font-size:10px;opacity:.85}
+  .seed input{flex:1;min-width:0;background:#0d0d1f;border:1px solid rgba(143,128,255,.22);
+    color:#d8d2ff;border-radius:6px;padding:4px 6px;font-family:inherit;font-size:10px}
+  .seed button{padding:4px 8px;font-size:10px}
+  .lbl{font-size:9px;opacity:.5;margin-top:7px;text-transform:uppercase;letter-spacing:1.5px}
+  #mx{display:grid;gap:2px;margin:5px auto 0;max-width:210px;touch-action:none;user-select:none}
+  #mx div{aspect-ratio:1;border-radius:2px;cursor:ns-resize}
+  #tog{position:fixed;top:12px;left:12px;z-index:5;width:36px;height:36px;border-radius:11px;
+    font-size:18px;line-height:1;display:none;background:rgba(10,10,24,.8)}
+  #hud{position:fixed;right:13px;bottom:11px;font-size:11px;line-height:1.5;opacity:.45;text-align:right;pointer-events:none}
+  #hint,#msg{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);font-size:12.5px;width:max-content;
+    max-width:calc(100% - 40px);text-align:center;line-height:1.5;pointer-events:none;text-shadow:0 0 14px #000}
+  #hint{color:var(--g);opacity:.92;transition:opacity 1.4s}
+  #msg{bottom:58px;color:#f1eeff;opacity:0;transition:opacity .5s}
+  #about{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;
+    padding:18px;background:rgba(2,2,8,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #about.show{display:flex}
+  #about .card{max-width:452px;max-height:88%;overflow:auto;background:rgba(12,12,28,.97);
+    border:1px solid rgba(143,128,255,.28);border-radius:16px;padding:22px 24px;font-size:13px;
+    line-height:1.5;box-shadow:0 22px 72px rgba(0,0,0,.7)}
+  #about h2{color:var(--g);letter-spacing:3px;font-size:18px;margin-bottom:10px}
+  #about h3{color:#fff;font-size:13px;margin:15px 0 5px;opacity:.95}
+  #about p{opacity:.82;margin:7px 0}
+  #about ul{margin:6px 0 6px 18px;opacity:.82}#about li{margin:4px 0}
+  #about code{background:#0e0d22;border:1px solid #262448;border-radius:5px;padding:1px 5px;color:#c4bcff}
+  #about .cr{opacity:.5;font-size:11px;margin-top:16px}
+  #about button{margin-top:14px;width:100%;padding:10px}
+  #home{position:fixed;top:12px;right:12px;z-index:6;font-family:inherit;font-size:11px;font-weight:600;
+    letter-spacing:1.5px;text-decoration:none;color:var(--g);opacity:.55;
+    background:rgba(8,8,16,.6);border:1px solid rgba(255,255,255,.14);
+    border-radius:9px;padding:5px 10px;transition:opacity .15s,background .15s}
+  #home:hover{opacity:1;background:rgba(8,8,16,.85)}
+  @media (max-width:640px){#hint,#msg{bottom:60px}}
+  @media (prefers-reduced-motion:reduce){#ui,#hint,#msg{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Particle life in three dimensions: coloured spheres self-organise into living forms in a dark, foggy deep that travels with the camera. Drag to orbit, click a form to follow it, drag it to tow it."></canvas>
+<div id="vig"></div>
+<canvas id="ov" aria-hidden="true"></canvas>
+<div id="ring"></div>
+<a id="home" href="index.html" title="back to the collection">&lsaquo; Primordia</a>
+<button id="tog" title="show panel" aria-label="Show panel">&#9776;</button>
+<div id="ui">
+  <h1>ABYSSUS</h1>
+  <div class="sub">Primordium's law with a third dimension. Click a form to follow it through the deep. <span id="x">[hide]</span> <span id="ab">[about]</span></div>
+  <div id="ctrls"></div>
+  <div class="btns">
+    <button class="pri" id="bRand" title="Rolls a brand-new random matrix from a fresh seed: new rules for the same particles (key R).">&#9889; Randomize</button>
+    <button id="bReset" title="Scatters the particles afresh through the whole deep, keeping the rules (key N).">&#8635; Respawn</button>
+    <button id="bPause" title="Freezes the swarm; the camera still moves (space).">&#10073;&#10073; Pause</button>
+    <button id="bMouse" title="Orbit: drag empty space to turn the camera, click a form to follow it, drag a form to tow it. Click to switch to Push or Pull (key C).">&#10227; Orbit</button>
+    <button id="bAud" style="grid-column:1/3" title="Generative ambient music conducted by the swarm (key A).">&#128263; Audio</button>
+  </div>
+  <div class="pre">
+    <button data-p="cells" title="Each species strongly attracts its own kind and repels all others. In three dimensions the blobs become balls, often with one colour wrapped as a skin around another.">Cells</button>
+    <button data-p="chase" title="Every colour is pulled toward the next colour in the cycle but not the reverse; the hunt now runs in corkscrews through the volume.">Chase</button>
+    <button data-p="snakes" title="Self-attraction, plus a pull toward the next colour and a push from the previous one, links particles into chains that coil in space.">Snakes</button>
+    <button data-p="gas" title="Almost everything repels everything else, so the particles fill the deep like a glowing haze.">Gas</button>
+    <button data-p="random" title="Discards the rules and rolls a brand-new random matrix from a fresh seed (same as Randomize, key R).">Wild</button>
+  </div>
+  <div class="mini">
+    <button id="bMut" title="Nudges every rule by a small random amount, keeping the creature's character but shifting its behaviour (key M).">&#9883; Mutate</button>
+    <button id="bEvo" title="Keeps mutating a little every few seconds, so the ecosystem slowly drifts on its own. Click again to stop (key E).">&#8734; Evolve</button>
+    <button id="bPal" title="Cycles the colour scheme (spectrum, fire, ice, candy, mono). Changes only the look (key P).">&#127912; Palette</button>
+  </div>
+  <div class="btns" style="margin-top:6px">
+    <button id="bRng" title="Rolls fresh random values for the eight sliders of the world (particles to streaks). The lens is left alone.">&#127922; Settings</button>
+    <button id="bDef" title="Resets every slider, the lens included, to its starting value.">&#8634; Defaults</button>
+    <button id="bSnap" style="grid-column:1/3" title="Saves the current view as a PNG, just the artwork (key S).">&#128247; Save PNG</button>
+  </div>
+  <div class="seed">seed <input id="seedIn" spellcheck="false" autocomplete="off" title="Copy a seed to keep the rules, or paste one (Primordium and Navis seeds work too) and press Load"><button id="bSeed">Load</button></div>
+  <div class="lbl" style="margin-top:9px">camera &amp; lens</div>
+  <div class="btns">
+    <button id="bFol" style="grid-column:1/3" title="Follow the largest form near the centre of the view, or let go of the one you follow (key F). You can also click a form.">&#9678; Follow</button>
+    <button id="bOrb" title="The camera slowly circles its centre by itself whenever you let go (key O).">&#8635; Auto-orbit</button>
+    <button id="bView" title="Back to the starting angle and distance; the centre stays where it is (key 0).">&#8982; Reset view</button>
+  </div>
+  <div id="lens"></div>
+  <div class="lbl" style="margin-top:9px">keys &middot; space r m e p a n c f o 0 h &middot; arrows</div>
+  <div class="lbl">interaction matrix &middot; drag cells &updownarrow;</div>
+  <div id="mx"></div>
+</div>
+<div id="hud"></div>
+<div id="hint">drag to orbit &middot; click a form to follow it &middot; drag it to tow &middot; scroll to dive &middot; shift-drag to drift</div>
+<div id="msg" role="status" aria-live="polite"></div>
+<div id="about" role="dialog" aria-modal="true" aria-labelledby="abT"><div class="card">
+  <h2 id="abT">ABYSSUS</h2>
+  <p><b>Particle life in depth.</b> The same tiny rule as Primordium &mdash; every species is pulled
+  toward, or pushed away from, every other species by an amount in the colour grid &mdash; but the
+  particles now live in a volume instead of on a sheet. With a third direction to move in, the flat
+  cells of the other worlds become <b>balls, skins wrapped around cores, hollow shells, coiling chains
+  and tumbling spirals</b>. Nothing is scripted; every form emerges from the grid.</p>
+  <h3>The force law, in three dimensions</h3>
+  <p>For two particles at distance r (scaled to the interaction radius, 0&rarr;1), measured through space:</p>
+  <ul>
+    <li><b>r &lt; core</b> &mdash; always repel, so particles never collapse together.</li>
+    <li><b>core &lt; r &lt; 1</b> &mdash; attract / repel by the grid value a:
+      <code>f = a&middot;(1 &minus; |2r&minus;1&minus;core| / (1&minus;core))</code></li>
+    <li><b>r &gt; 1</b> &mdash; no force at all.</li>
+  </ul>
+  <p>A seed gives the same grid here as in Primordium and Navis, so you can load a creature you know
+  and see what it becomes with room to turn.</p>
+  <h3>Follow, tow and travel</h3>
+  <ul>
+    <li><b>Follow</b> &mdash; click a form, or press <code>f</code> for the largest one near the centre.
+      The camera keeps it at the centre of its orbit and the lens focuses on it. A form is a group of
+      particles each within about two fifths of an interaction radius of the next. It is recognised again
+      four times a second as the cluster with the strongest bond to it: every particle's bond grows while
+      it stays and fades while it is away, so a form that brushes past another and parts again stays
+      itself, and only a lasting merger slowly becomes the form.</li>
+    <li><b>A calm camera</b> &mdash; as in Navis, it glides after the form instead of copying every jolt:
+      a calm zone in the middle, the form's velocity averaged over 0.4 s, speed changes eased.</li>
+    <li><b>Tow</b> &mdash; drag a form and every particle in it gets the same push across the view, so its
+      shape and its own motion stay intact, and it keeps its own depth. Towing to the edge of the screen
+      carries the view along. <code>shift</code> + arrows tow the form you follow.</li>
+    <li><b>Travel</b> &mdash; the deep is a cube that wraps on all six faces and is always centred on the
+      camera. Whatever drifts past its far side comes back on the opposite side as fresh primordial soup,
+      always out of sight, so wherever a form takes you there is new water ahead. Drift by hand with
+      shift- or right-drag, two fingers, or the arrow keys.</li>
+  </ul>
+  <h3>How the depth is drawn</h3>
+  <ul>
+    <li><b>Lit spheres</b> &mdash; every particle is a flat square that its shader paints as a ball:
+      light from the upper left, a glint, and a rim of scattered light.</li>
+    <li><b>Fog</b> &mdash; the farther away, the dimmer and the bluer, as in deep water. You see a ball of
+      the deep around the camera's centre, fading at its rim.</li>
+    <li><b>Depth of field</b> &mdash; the lens is focused on the form you follow, or else on the centre.
+      Nearer and farther particles open into soft discs, dimmer as they grow (light is spread, not made)
+      and with a brighter edge, like the bokeh of a real lens.</li>
+    <li><b>Glow</b> &mdash; bright, dense regions bleed light into their surroundings (bloom).</li>
+    <li><b>Streaks</b> &mdash; a short tail along each particle's motion, in place of the fading
+      trails of the flat worlds, which would smear as the camera turns.</li>
+    <li><b>Marine snow</b> &mdash; faint motes that take no part in the physics; they are there so you
+      feel the parallax when the camera moves through empty water.</li>
+  </ul>
+  <h3>Make it yours</h3>
+  <p><b>Mutate</b> nudges the rules; <b>Evolve</b> keeps mutating. Drag a matrix cell up or down to
+  tune one relationship. Switch the mouse to <b>Push</b> or <b>Pull</b> to stir the swarm in a sphere
+  under the cursor, at the depth of the centre.</p>
+  <h3>Sound</h3>
+  <p>Toggle <b>Audio</b> and the swarm conducts a generative ambient piece: a breathing drone under a
+  soft pentatonic melody, busier and brighter when the swarm is restless, sparse and low when it
+  settles.</p>
+  <h3>Keyboard</h3>
+  <p><code>space</code> pause &middot; <code>r</code> randomize &middot; <code>m</code> mutate &middot;
+  <code>e</code> evolve &middot; <code>p</code> palette &middot; <code>a</code> sound &middot;
+  <code>n</code> respawn &middot; <code>c</code> orbit / push / pull &middot; <code>f</code> follow / let go
+  &middot; <code>o</code> auto-orbit &middot; <code>0</code> reset view &middot; arrows drift &middot;
+  <code>shift</code> + arrows tow &middot; <code>s</code> save PNG &middot; <code>h</code> hide panel
+  &middot; <code>i</code> this panel</p>
+  <p class="cr">A single self-contained HTML file &middot; no libraries, no network, no assets.
+  A 3D spatial-hash simulation on the CPU at 60 steps a second, drawn with WebGL2 (sphere impostors,
+  depth sorting, fog, depth of field, HDR bloom), with a Canvas fallback. Built with Claude.</p>
+  <button id="aClose">close</button>
+</div></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const TAU=Math.PI*2;
+const reduceMotion=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const COARSE=matchMedia("(pointer:coarse)").matches;   // touch screens get a smaller deep with fewer particles
+
+// ---- the world: a cube of side L that wraps on all six faces, always centred on the camera ----
+const L=COARSE?730:880,HL=L/2;
+const VIS=0.475*L,FADE0=0.34*L;   // what is drawn: a ball around the camera's centre, gone well before the seam
+const R0=91.2;                    // the interaction radius at the default slider value
+const NMOTE=480;                  // marine snow: motes for parallax only, no physics
+const CAP=1500,MINBODY=8;         // the largest form that can be followed, and the smallest
+const LINKF=0.42;                 // particles closer than this many interaction radii belong to one form
+
+const P={n:COARSE?2600:4600,k:6,rN:0.12,force:11,fhl:0.04,beta:0.3,dt:0.02,trail:0.35,fog:0.55,dof:0.5,glow:0.7,paused:0};
+const DEF=Object.assign({},P);
+let RM=R0;
+function setR(){RM=R0*P.rN/0.12;}
+const wr=d=>d-L*Math.round(d/L);  // minimum image
+
+// Particle state. Every step the particles are counting-sorted by grid cell (each cell's neighbours side
+// by side in memory), so an index means nothing from one step to the next: ID holds each particle's
+// lasting identity and INV finds it again. Forms are lists of ids, and the bonds (AFF) go by id.
+let n=0,X,Y,Z,VX,VY,VZ,T,ID,X2,Y2,Z2,VX2,VY2,VZ2,T2,ID2,CI,CEL,INV,AFF,stamp,queue;
+let cStart=new Int32Array(1),cFill=new Int32Array(1);
+let G=3,CSZ=1,G3=27,gridOK=false,gen=0,bfsTrunc=false,stepN=0;
+const nbA=new Int32Array(27),nbB=new Int32Array(27),shX=new Float32Array(27),shY=new Float32Array(27),shZ=new Float32Array(27);
+const mat=new Float32Array(64);   // up to 8x8, stride = P.k
+const MX=new Float32Array(NMOTE),MY=new Float32Array(NMOTE),MZ=new Float32Array(NMOTE);
+const mouse={x:0,y:0,act:false,mode:0,R:150,S:9,wx:0,wy:0,wz:0};
+const fol=new Int32Array(CAP),folW=new Float32Array(CAP),folTmp=new Int32Array(CAP);
+let folN=0,lost=false,hover=null;
+const tow={on:false,list:new Int32Array(CAP),n:0,sx:0,sy:0,ox:0,oy:0,oz:0};
+const keyTow={x:0,y:0};
+
+// ---- camera: circles a centre that glides after the form you follow; the world travels with it ----
+const FOV=52*Math.PI/180;
+const CAM0={yaw:0.65,pitch:0.3,dist:1.05*L*Math.min(1.5,Math.max(1,Math.sqrt(0.75*innerHeight/Math.max(1,innerWidth))))};   // a step back on tall screens
+const cam={yaw:CAM0.yaw,pitch:CAM0.pitch,dist:CAM0.dist,tdist:CAM0.dist,vyaw:0,vpitch:0,auto:reduceMotion?0:1,spin:0,
+  tx:0,ty:0,tz:0,       // the world's centre: the seam is half a cube away from it
+  trX:0,trY:0,trZ:0,    // a tight tracker on the followed form
+  cvx:0,cvy:0,cvz:0,fvx:0,fvy:0,fvz:0,   // the centre's own velocity, and the tracker's, smoothed
+  lx:0,ly:0,lz:0,       // the view leans toward the form when you are close in
+  vx:0,vy:0,vz:0,       // the centre of the view (and of the orbit): the world's centre plus the lean
+  focus:CAM0.dist,
+  ox:0,oy:0,oz:0,fx:0,fy:0,fz:0,rx:0,rz:0,ux:0,uy:0,uz:0};
+function camBasis(){
+  const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);
+  cam.ox=cp*sy*cam.dist;cam.oy=sp*cam.dist;cam.oz=cp*cy*cam.dist;   // camera, relative to the view's centre
+  cam.fx=-cp*sy;cam.fy=-sp;cam.fz=-cp*cy;                           // forward
+  cam.rx=cy;cam.rz=-sy;                                              // right (always level)
+  cam.ux=-sy*sp;cam.uy=cp;cam.uz=-cy*sp;                             // up
+}
+function shiftCentre(ax,ay,az){cam.tx+=ax;cam.ty+=ay;cam.tz+=az;cam.trX+=ax;cam.trY+=ay;cam.trZ+=az;
+  cam.vx+=ax;cam.vy+=ay;cam.vz+=az;}
+
+function spawn(){
+  n=P.n;
+  X=new Float32Array(n);Y=new Float32Array(n);Z=new Float32Array(n);
+  VX=new Float32Array(n);VY=new Float32Array(n);VZ=new Float32Array(n);T=new Uint8Array(n);ID=new Int32Array(n);
+  X2=new Float32Array(n);Y2=new Float32Array(n);Z2=new Float32Array(n);
+  VX2=new Float32Array(n);VY2=new Float32Array(n);VZ2=new Float32Array(n);T2=new Uint8Array(n);ID2=new Int32Array(n);
+  CI=new Int32Array(n);CEL=new Int32Array(n);INV=new Int32Array(n);AFF=new Float32Array(n);
+  stamp=new Int32Array(n);queue=new Int32Array(n);gen=0;
+  for(let i=0;i<n;i++){X[i]=cam.tx+(Math.random()-.5)*L;Y[i]=cam.ty+(Math.random()-.5)*L;Z[i]=cam.tz+(Math.random()-.5)*L;
+    T[i]=(Math.random()*P.k)|0;ID[i]=i;INV[i]=i;}
+  folN=0;tow.on=false;hover=null;gridOK=false;
+}
+for(let i=0;i<NMOTE;i++){MX[i]=Math.random()*L;MY[i]=Math.random()*L;MZ[i]=Math.random()*L;}
+
+// ---- palettes: [hue, saturation, lightness] ----
+const pals=[
+  (i,k)=>[i/k*360,95,60],              // spectrum
+  (i,k)=>[i/k*72,100,50+i/k*16],       // fire
+  (i,k)=>[170+i/k*130,90,62],          // ice
+  (i,k)=>[i/k*330,82,73],              // candy
+  (i,k)=>[155+i/k*45,22,38+i/k*48]     // mono
+];
+let pal=0,cols_=[];
+const colRgb=new Float32Array(27);
+function hsl2rgb(h,s,l){s/=100;l/=100;const a=s*Math.min(l,1-l),
+  f=m=>{const k=(m+h/30)%12;return l-a*Math.max(-1,Math.min(k-3,9-k,1));};return [f(0),f(8),f(4)];}
+function buildColors(){
+  cols_=[];colRgb.fill(0);
+  for(let i=0;i<P.k;i++){const c=pals[pal](i,P.k);cols_.push("hsl("+(c[0]|0)+","+c[1]+"%,"+(c[2]|0)+"%)");
+    const r=hsl2rgb(c[0],c[1],c[2]);colRgb[i*3]=r[0];colRgb[i*3+1]=r[1];colRgb[i*3+2]=r[2];}
+  colRgb[24]=0.62;colRgb[25]=0.68;colRgb[26]=0.95;   // the motes: a pale, cold blue
+  if(R2D)R2D.sprites();
+}
+
+// ---- seeds: the same generator as Primordium and Navis, so their seeds give the same rules ----
+let seed=0;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function showSeed(){$("seedIn").value=seed.toString(36);}
+function genSeed(s){seed=s>>>0;const r=mulberry32(seed||1);
+  for(let i=0;i<P.k;i++)for(let j=0;j<P.k;j++)mat[i*P.k+j]=r()*2-1;buildMx();showSeed();}
+function randMat(){genSeed((Math.random()*4294967296)>>>0);}
+function mutate(amt){for(let i=0,M=P.k*P.k;i<M;i++){const v=mat[i]+(Math.random()*2-1)*amt;
+  mat[i]=v<-1?-1:v>1?1:v;}buildMx();$("seedIn").value="custom";}
+
+// ---- interaction matrix editor ----
+const mx=$("mx");
+function colorCell(d){
+  const v=mat[(+d.dataset.i)*P.k+(+d.dataset.j)],a=(0.1+0.9*Math.abs(v)).toFixed(2);
+  d.style.background=v>=0?"rgba(60,232,170,"+a+")":"rgba(244,72,96,"+a+")";
+}
+function buildMx(){
+  mx.style.gridTemplateColumns="repeat("+P.k+",1fr)";
+  mx.innerHTML="";
+  for(let i=0;i<P.k;i++)for(let j=0;j<P.k;j++){
+    const d=document.createElement("div");
+    d.dataset.i=i;d.dataset.j=j;
+    d.style.borderLeft="2px solid "+cols_[i];
+    d.style.borderTop="2px solid "+cols_[j];
+    colorCell(d);mx.appendChild(d);
+  }
+}
+let mdrag=null;
+mx.addEventListener("pointerdown",e=>{
+  const d=e.target.closest("div");if(!d||d===mx)return;
+  mdrag={d,i:+d.dataset.i,j:+d.dataset.j,y:e.clientY,v:mat[(+d.dataset.i)*P.k+(+d.dataset.j)]};
+  mx.setPointerCapture(e.pointerId);e.preventDefault();
+});
+mx.addEventListener("pointermove",e=>{
+  if(!mdrag)return;
+  let v=mdrag.v-(e.clientY-mdrag.y)/120;v=v<-1?-1:v>1?1:v;
+  mat[mdrag.i*P.k+mdrag.j]=v;colorCell(mdrag.d);$("seedIn").value="custom";
+});
+mx.addEventListener("pointerup",()=>{mdrag=null;});
+
+// ---- sliders (generated) ----
+const defs=[
+  {k:"n",    t:"particles",mn:500, mx:COARSE?4000:8000,st:100,g:()=>P.n,s:v=>{P.n=+v;spawn();}, f:v=>v|0},
+  {k:"k",    t:"species",  mn:2,   mx:8,   st:1,    g:()=>P.k,    s:v=>{P.k=+v;onK();},   f:v=>v|0},
+  {k:"rN",   t:"radius",   mn:0.06,mx:0.3, st:0.005,g:()=>P.rN,   s:v=>{P.rN=+v;setR();}, f:v=>Math.round(v*100)+"%"},
+  {k:"force",t:"force",    mn:1,   mx:40,  st:1,    g:()=>P.force,s:v=>{P.force=+v;},     f:v=>v|0},
+  {k:"fhl",  t:"glide",    mn:0.01,mx:0.2, st:0.005,g:()=>P.fhl,  s:v=>{P.fhl=+v;},       f:v=>(+v).toFixed(2)},
+  {k:"beta", t:"core",     mn:0.05,mx:0.5, st:0.01, g:()=>P.beta, s:v=>{P.beta=+v;},      f:v=>(+v).toFixed(2)},
+  {k:"dt",   t:"speed",    mn:0.004,mx:0.05,st:0.002,g:()=>P.dt,  s:v=>{P.dt=+v;},        f:v=>(+v).toFixed(3)},
+  {k:"trail",t:"streaks",  mn:0,   mx:1,   st:0.01, g:()=>P.trail,s:v=>{P.trail=+v;},     f:v=>(+v<=0?"off":(+v).toFixed(2))}
+];
+const lensDefs=[
+  {k:"fog",  t:"fog",           mn:0,mx:1,  st:0.01,g:()=>P.fog, s:v=>{P.fog=+v;}, f:v=>(+v<=0?"off":(+v).toFixed(2))},
+  {k:"dof",  t:"depth of field",mn:0,mx:1,  st:0.01,g:()=>P.dof, s:v=>{P.dof=+v;}, f:v=>(+v<=0?"off":(+v).toFixed(2))},
+  {k:"glow", t:"glow",          mn:0,mx:1.5,st:0.01,g:()=>P.glow,s:v=>{P.glow=+v;},f:v=>(+v<=0?"off":(+v).toFixed(2))}
+];
+const rngs={};
+function mkSliders(list,host){list.forEach(d=>{
+  const lab=document.createElement("div");lab.className="row";
+  const nm=document.createElement("span");nm.textContent=d.t;
+  const val=document.createElement("b");val.textContent=d.f(d.g());
+  const inp=document.createElement("input");inp.type="range";inp.min=d.mn;inp.max=d.mx;inp.step=d.st;inp.value=d.g();
+  inp.setAttribute("aria-label",d.t);
+  inp.addEventListener("input",()=>{d.s(inp.value);val.textContent=d.f(d.g());});
+  lab.appendChild(nm);lab.appendChild(val);host.appendChild(lab);host.appendChild(inp);
+  rngs[d.k]={inp,val,d};
+});}
+mkSliders(defs,$("ctrls"));mkSliders(lensDefs,$("lens"));
+function applySlider(d,v){d.s(""+v);const r=rngs[d.k];r.inp.value=v;r.val.textContent=d.f(d.g());}
+function randSettings(){defs.forEach(d=>applySlider(d,Math.round((d.mn+Math.random()*(d.mx-d.mn))/d.st)*d.st));}
+function resetSettings(){defs.concat(lensDefs).forEach(d=>applySlider(d,DEF[d.k]));}
+function onK(){buildColors();genSeed(seed);spawn();}
+
+// ---- presets ----
+function preset(p){
+  if(p==="random"){randMat();return;}
+  const k=P.k;
+  for(let i=0;i<k;i++)for(let j=0;j<k;j++){
+    let v=0;
+    if(p==="cells")  v=i===j?1:-0.35;
+    else if(p==="gas")v=i===j?-0.1:-(0.3+Math.random()*0.6);
+    else if(p==="chase")v=j===(i+1)%k?1:i===j?-0.15:-0.25;
+    else if(p==="snakes")v=i===j?0.55:j===(i+1)%k?0.45:i===(j+1)%k?-0.45:-0.1;
+    mat[i*k+j]=v;
+  }
+  buildMx();$("seedIn").value="custom";
+}
+
+// ---- travel: the world is centred on the camera ----
+// Whatever drifts past the far side of the cube comes back on the opposite side as fresh primordial
+// soup (a new species, at rest), always out of sight: the ball you see ends before the seam.
+function renew(){
+  if(!n)return;
+  if(Math.abs(cam.tx)>4*L||Math.abs(cam.ty)>4*L||Math.abs(cam.tz)>4*L){   // keep coordinates small; whole periods change nothing
+    const sx=L*Math.round(cam.tx/L),sy=L*Math.round(cam.ty/L),sz=L*Math.round(cam.tz/L);
+    shiftCentre(-sx,-sy,-sz);mouse.wx-=sx;mouse.wy-=sy;mouse.wz-=sz;
+    for(let i=0;i<n;i++){X[i]-=sx;Y[i]-=sy;Z[i]-=sz;}
+  }
+  const tx=cam.tx,ty=cam.ty,tz=cam.tz,k=P.k;let c=0;
+  for(let i=0;i<n;i++){
+    const kx=Math.floor((X[i]-tx)/L+.5),ky=Math.floor((Y[i]-ty)/L+.5),kz=Math.floor((Z[i]-tz)/L+.5);
+    if(kx|ky|kz){X[i]-=kx*L;Y[i]-=ky*L;Z[i]-=kz*L;T[i]=(Math.random()*k)|0;VX[i]=0;VY[i]=0;VZ[i]=0;AFF[ID[i]]=0;c++;}
+  }
+  if(c)gridOK=false;
+}
+
+// ---- the spatial hash: cells at least as wide as the radius, laid over the cube around the centre ----
+function buildGrid(){
+  G=Math.max(3,Math.floor(L/RM));CSZ=L/G;G3=G*G*G;
+  const ox=cam.tx-HL,oy=cam.ty-HL,oz=cam.tz-HL,ic=1/CSZ;
+  if(cStart.length<G3+1){cStart=new Int32Array(G3+1);cFill=new Int32Array(G3);}
+  cStart.fill(0,0,G3+1);
+  for(let i=0;i<n;i++){
+    let cx=((X[i]-ox)*ic)|0;if(cx>=G)cx=G-1;else if(cx<0)cx=0;
+    let cy=((Y[i]-oy)*ic)|0;if(cy>=G)cy=G-1;else if(cy<0)cy=0;
+    let cz=((Z[i]-oz)*ic)|0;if(cz>=G)cz=G-1;else if(cz<0)cz=0;
+    const c=(cz*G+cy)*G+cx;CI[i]=c;cStart[c+1]++;
+  }
+  for(let c=0;c<G3;c++){cStart[c+1]+=cStart[c];cFill[c]=cStart[c];}
+  for(let i=0;i<n;i++){const c=CI[i],d=cFill[c]++;   // counting sort: each cell's particles side by side in memory
+    X2[d]=X[i];Y2[d]=Y[i];Z2[d]=Z[i];VX2[d]=VX[i];VY2[d]=VY[i];VZ2[d]=VZ[i];T2[d]=T[i];ID2[d]=ID[i];CEL[d]=c;}
+  let t;t=X;X=X2;X2=t;t=Y;Y=Y2;Y2=t;t=Z;Z=Z2;Z2=t;t=VX;VX=VX2;VX2=t;t=VY;VY=VY2;VY2=t;t=VZ;VZ=VZ2;VZ2=t;
+  t=T;T=T2;T2=t;t=ID;ID=ID2;ID2=t;
+  for(let d=0;d<n;d++)INV[ID[d]]=d;
+  gridOK=true;
+}
+// the 27 neighbouring cells of a cell, each with the shift that brings it across the wrap
+function neighbours(c){
+  const cx=c%G,cy=((c/G)|0)%G,cz=(c/(G*G))|0;let m=0;
+  for(let oz=-1;oz<=1;oz++){let zz=cz+oz,sz=0;if(zz<0){zz+=G;sz=-L;}else if(zz>=G){zz-=G;sz=L;}
+    for(let oy=-1;oy<=1;oy++){let yy=cy+oy,sy=0;if(yy<0){yy+=G;sy=-L;}else if(yy>=G){yy-=G;sy=L;}
+      for(let ox=-1;ox<=1;ox++){let xx=cx+ox,sx=0;if(xx<0){xx+=G;sx=-L;}else if(xx>=G){xx-=G;sx=L;}
+        const cc=(zz*G+yy)*G+xx,a=cStart[cc],b=cStart[cc+1];if(a===b)continue;
+        nbA[m]=a;nbB[m]=b;shX[m]=sx;shY[m]=sy;shZ[m]=sz;m++;}}}
+  return m;
+}
+
+// ---- simulation: Primordium's step, in three dimensions ----
+function step(){
+  renew();buildGrid();
+  const ff=Math.pow(0.5,P.dt/P.fhl),r2=RM*RM,dt=P.dt;
+  const fpf=RM*P.force*dt,k=P.k,beta=P.beta,ib=1/(1-beta),ir=1/RM;
+  const ma=mouse.act,mR=mouse.R*RM/R0,mS=mouse.S*mouse.mode,mwx=mouse.wx,mwy=mouse.wy,mwz=mouse.wz;
+  for(let c=0;c<G3;c++){
+    const s0=cStart[c],e0=cStart[c+1];
+    if(s0===e0)continue;
+    const m=neighbours(c);
+    for(let i=s0;i<e0;i++){
+      const xi=X[i],yi=Y[i],zi=Z[i],ti=T[i]*k;let fx=0,fy=0,fz=0;
+      for(let q=0;q<m;q++){
+        const ox=shX[q]-xi,oy=shY[q]-yi,oz=shZ[q]-zi;
+        for(let j=nbA[q],b=nbB[q];j<b;j++){
+          const dx=X[j]+ox,dy=Y[j]+oy,dz=Z[j]+oz,d2=dx*dx+dy*dy+dz*dz;
+          if(d2<r2&&d2>0){
+            const d=Math.sqrt(d2),rr=d*ir;
+            const f=rr<beta?rr/beta-1:mat[ti+T[j]]*(1-Math.abs(2*rr-1-beta)*ib);
+            const id=f/d;fx+=dx*id;fy+=dy*id;fz+=dz*id;
+          }
+        }
+      }
+      let nvx=VX[i]*ff+fx*fpf,nvy=VY[i]*ff+fy*fpf,nvz=VZ[i]*ff+fz*fpf;
+      if(ma){   // push / pull: a sphere around the point under the cursor, at the depth of the centre
+        const dx=wr(xi-mwx),dy=wr(yi-mwy),dz=wr(zi-mwz),md=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if(md<mR&&md>0){const pp=(1-md/mR)*mS/md;nvx+=dx*pp;nvy+=dy*pp;nvz+=dz*pp;}
+      }
+      VX[i]=nvx;VY[i]=nvy;VZ[i]=nvz;
+    }
+  }
+  if(tow.on)towPush();
+  else if((keyTow.x||keyTow.y)&&folN){   // shift + arrows: tow the form you follow
+    const l=Math.hypot(keyTow.x,keyTow.y),v=3/dt,ax=keyTow.x/l,ay=-keyTow.y/l;
+    pushAcross(fol,folN,(cam.rx*ax+cam.ux*ay)*v,cam.uy*ay*v,(cam.rz*ax+cam.uz*ay)*v,0.3);
+  }
+  for(let i=0;i<n;i++){X[i]+=VX[i]*dt;Y[i]+=VY[i]*dt;Z[i]+=VZ[i]*dt;}
+  for(let i=0;i<NMOTE;i++){let y=MY[i]-0.05;if(y<0)y+=L;MY[i]=y;}   // the snow sinks, very slowly
+  stepN++;
+  if(folN&&!tow.on&&stepN%15===0)refollow();
+  cameraStep();
+}
+
+// ---- forms: particles closer than LINKF interaction radii, found by a search over the grid ----
+function bfs(start,cap,q0){
+  const L2=(LINKF*RM)**2;let qh=q0,qt=q0;queue[qt++]=start;stamp[start]=gen;
+  while(qh<qt){
+    const i=queue[qh++],xi=X[i],yi=Y[i],zi=Z[i],m=neighbours(CEL[i]);
+    for(let q=0;q<m;q++){
+      const ox=shX[q]-xi,oy=shY[q]-yi,oz=shZ[q]-zi;
+      for(let j=nbA[q],b=nbB[q];j<b;j++){
+        if(stamp[j]===gen)continue;
+        const dx=X[j]+ox,dy=Y[j]+oy,dz=Z[j]+oz;
+        if(dx*dx+dy*dy+dz*dz<L2){stamp[j]=gen;if(qt-q0<cap)queue[qt++]=j;else bfsTrunc=true;}
+      }
+    }
+  }
+  return qt;
+}
+// the centroid of a list of ids (minimum image around its first member) and its mean velocity,
+// optionally weighted by bond (the followed form: its own particles count, newcomers barely)
+const B={x:0,y:0,z:0},MV={x:0,y:0,z:0};
+function body(list,cnt,w){
+  const i0=INV[list[0]],rx=X[i0],ry=Y[i0],rz=Z[i0];let sx=0,sy=0,sz=0,sw=0;
+  for(let q=0;q<cnt;q++){const i=INV[list[q]],a=w?w[q]:1;sx+=wr(X[i]-rx)*a;sy+=wr(Y[i]-ry)*a;sz+=wr(Z[i]-rz)*a;sw+=a;}
+  if(!(sw>0))sw=1;B.x=rx+sx/sw;B.y=ry+sy/sw;B.z=rz+sz/sw;
+}
+function meanV(list,cnt,w){let a=0,b=0,c=0,sw=0;
+  for(let q=0;q<cnt;q++){const i=INV[list[q]],k=w?w[q]:1;a+=VX[i]*k;b+=VY[i]*k;c+=VZ[i]*k;sw+=k;}
+  if(!(sw>0))sw=1;MV.x=a/sw;MV.y=b/sw;MV.z=c/sw;}
+// one and the same velocity change for every member, across the view only: the form moves as a whole,
+// its inner motion untouched, and it keeps its own drift in depth
+function pushAcross(list,cnt,ux,uy,uz,gain){
+  meanV(list,cnt,null);
+  const mf=MV.x*cam.fx+MV.y*cam.fy+MV.z*cam.fz;
+  const ax=(ux-(MV.x-cam.fx*mf))*gain,ay=(uy-(MV.y-cam.fy*mf))*gain,az=(uz-(MV.z-cam.fz*mf))*gain;
+  for(let q=0;q<cnt;q++){const i=INV[list[q]];VX[i]+=ax;VY[i]+=ay;VZ[i]+=az;}
+}
+// where the ray through a point of the screen (css px) meets the plane through b that faces the camera
+const RP={x:0,y:0,z:0};
+function rayPlane(px,py,bx,by,bz){
+  const F=fcss(),ax=px-innerWidth/2,ay=innerHeight/2-py;
+  const dx=cam.fx*F+cam.rx*ax+cam.ux*ay,dy=cam.fy*F+cam.uy*ay,dz=cam.fz*F+cam.rz*ax+cam.uz*ay;
+  const cx=cam.vx+cam.ox,cy=cam.vy+cam.oy,cz=cam.vz+cam.oz;
+  const t=((bx-cx)*cam.fx+(by-cy)*cam.fy+(bz-cz)*cam.fz)/(dx*cam.fx+dy*cam.fy+dz*cam.fz);
+  RP.x=cx+dx*t;RP.y=cy+dy*t;RP.z=cz+dz*t;
+}
+function towPush(){   // steer the towed form toward the cursor, at its own depth
+  body(tow.list,tow.n,null);rayPlane(tow.sx,tow.sy,B.x,B.y,B.z);
+  let ex=wr(RP.x+tow.ox-B.x),ey=wr(RP.y+tow.oy-B.y),ez=wr(RP.z+tow.oz-B.z);
+  const ef=ex*cam.fx+ey*cam.fy+ez*cam.fz;ex-=cam.fx*ef;ey-=cam.fy*ef;ez-=cam.fz*ef;
+  const dt=P.dt;let ux=ex/(8*dt),uy=ey/(8*dt),uz=ez/(8*dt);
+  const sp=Math.hypot(ux,uy,uz),vm=6/dt;if(sp>vm){ux*=vm/sp;uy*=vm/sp;uz*=vm/sp;}
+  pushAcross(tow.list,tow.n,ux,uy,uz,0.6);
+}
+
+// Particles join and leave a form, so it is recognised again four times a second (as in Navis): of
+// all the clusters its members now belong to, keep the one with the strongest bond to the form. Every
+// particle keeps its own bond: 1 for the form you picked, W_NEW for a newcomer, growing to 1 over ~8 s
+// of staying, and fading (half-life ~6 s) while apart. A form that brushes past another and parts
+// again stays itself; a lasting merger slowly becomes the form.
+const W_NEW=0.01,W_GROW=0.03,W_FADE=0.97,CORE=0.5;
+function bond(hit){
+  AFF.fill(0);for(let q=0;q<hit.n;q++)AFF[hit.ids[q]]=1;
+  fol.set(hit.ids.subarray(0,hit.n));folW.fill(1,0,hit.n);folN=hit.n;
+}
+function refollow(){
+  const on=folN,A=AFF;let wt=0;
+  for(let q=0;q<on;q++)wt+=A[fol[q]];
+  gen++;let qt=0,bA=0,bB=0,bSc=0,bT=false;
+  for(let q=0;q<on;q++){
+    const s=INV[fol[q]];if(stamp[s]===gen)continue;
+    bfsTrunc=false;const a=qt;qt=bfs(s,2*CAP,a);
+    let sc=0;for(let r=a;r<qt;r++)sc+=A[ID[queue[r]]];
+    if(sc>bSc){bSc=sc;bA=a;bB=qt;bT=bfsTrunc;}
+  }
+  let k=0;gen++;const big=bT||bB-bA>CAP;
+  if(bSc>=0.3*wt&&bB-bA>=MINBODY){
+    // swallowed by a mass larger than a form can be: only particles bonded to the form stay in it
+    for(let r=bA;r<bB&&k<CAP;r++){const i=queue[r],id=ID[i];if(big&&!(A[id]>0))continue;folTmp[k++]=id;stamp[i]=gen;}
+  }
+  if(k<MINBODY){folN=0;lost=true;return;}
+  for(let i=0;i<n;i++){const id=ID[i];   // the bond grows inside the form and fades outside it
+    if(stamp[i]===gen)A[id]=A[id]>0?Math.min(1,A[id]+W_GROW):W_NEW;
+    else if(A[id]>0){A[id]*=W_FADE;if(A[id]<0.02)A[id]=0;}
+  }
+  fol.set(folTmp.subarray(0,k));for(let q=0;q<k;q++)folW[q]=A[folTmp[q]];folN=k;
+}
+function coreSize(){let c=0;for(let q=0;q<folN;q++)if(folW[q]>=CORE)c++;return c;}
+
+// The centre glides after a followed form (Navis' calm camera, in three dimensions): a tight tracker
+// irons out the jumps of a changing membership, and the centre follows the tracker with a calm zone in
+// the middle, the form's velocity averaged over 0.4 s, speed changes eased, ever firmer as the form
+// nears CLIM, which it may never pass. All per step, 60 a second.
+const CH=1/60,CF=1-Math.exp(-CH/0.4),CLIM=2*R0,CK=0.45,CK2=0.18,CS0=0.3,CTA=0.12,CAD=0.85;
+function cameraStep(){
+  if(!folN||tow.on){   // nothing to follow: glide to a stop
+    const k=Math.exp(-CH/0.35);cam.cvx*=k;cam.cvy*=k;cam.cvz*=k;
+    shiftCentre(cam.cvx*CH,cam.cvy*CH,cam.cvz*CH);
+    cam.trX=cam.tx;cam.trY=cam.ty;cam.trZ=cam.tz;cam.fvx=cam.cvx;cam.fvy=cam.cvy;cam.fvz=cam.cvz;
+    return;
+  }
+  body(fol,folN,folW);meanV(fol,folN,folW);
+  const dt=P.dt,ptx=cam.trX,pty=cam.trY,ptz=cam.trZ;
+  cam.trX+=MV.x*dt+wr(B.x-cam.trX)*0.05;cam.trY+=MV.y*dt+wr(B.y-cam.trY)*0.05;cam.trZ+=MV.z*dt+wr(B.z-cam.trZ)*0.05;
+  cam.fvx+=((cam.trX-ptx)/CH-cam.fvx)*CF;cam.fvy+=((cam.trY-pty)/CH-cam.fvy)*CF;cam.fvz+=((cam.trZ-ptz)/CH-cam.fvz)*CF;
+  const ex=cam.trX-cam.tx,ey=cam.trY-cam.ty,ez=cam.trZ-cam.tz,d=Math.hypot(ex,ey,ez);
+  const r0=Math.min(RM,0.4*CLIM),s=Math.max(0,Math.min(1,(d-CS0*CLIM)/((1-CS0)*CLIM)));
+  const u=d>r0?((d-r0)/CK+Math.max(0,d-CS0*CLIM)/CK2)/d:0;
+  const ka=1-Math.exp(-CH/(CTA*(1-CAD*s)));
+  cam.cvx+=(cam.fvx+ex*u-cam.cvx)*ka;cam.cvy+=(cam.fvy+ey*u-cam.cvy)*ka;cam.cvz+=(cam.fvz+ez*u-cam.cvz)*ka;
+  cam.tx+=cam.cvx*CH;cam.ty+=cam.cvy*CH;cam.tz+=cam.cvz*CH;cam.vx+=cam.cvx*CH;cam.vy+=cam.cvy*CH;cam.vz+=cam.cvz*CH;
+  const ex2=cam.trX-cam.tx,ey2=cam.trY-cam.ty,ez2=cam.trZ-cam.tz,d2=Math.hypot(ex2,ey2,ez2);
+  if(d2>CLIM){const f=(d2-CLIM)/d2;cam.tx+=ex2*f;cam.ty+=ey2*f;cam.tz+=ez2*f;cam.vx+=ex2*f;cam.vy+=ey2*f;cam.vz+=ez2*f;}
+}
+
+// ---- per frame: orbit, zoom, and the view's centre ----
+function updateCamera(dt){
+  const held=!!drag&&drag.kind!=="pan"&&drag.kind!=="pinch";
+  cam.spin+=((cam.auto&&!held?0.07:0)-cam.spin)*(1-Math.exp(-1.5*dt));
+  if(!held){cam.yaw+=cam.vyaw*dt;cam.pitch+=cam.vpitch*dt;const k=Math.exp(-3.5*dt);cam.vyaw*=k;cam.vpitch*=k;}
+  cam.yaw+=cam.spin*dt;
+  cam.pitch=Math.max(-1.45,Math.min(1.45,cam.pitch));
+  cam.dist+=(cam.tdist-cam.dist)*(1-Math.exp(-7*dt));
+  camBasis();
+}
+// Close in, the centre may lag too far behind a fast form: then the view leans toward the form, eased,
+// and the lens focuses on it. Without a form the lean eases back and the focus returns to the centre.
+function updateView(dt){
+  let gx=0,gy=0,gz=0,fz=cam.dist;
+  if(folN){
+    body(fol,folN,folW);
+    const fx=wr(B.x-cam.tx),fy=wr(B.y-cam.ty),fzz=wr(B.z-cam.tz);
+    if(!tow.on){const d=Math.hypot(fx,fy,fzz),a=0.22*cam.dist;if(d>a){const k=1-a/d;gx=fx*k;gy=fy*k;gz=fzz*k;}}
+    fz=(fx-cam.lx-cam.ox)*cam.fx+(fy-cam.ly-cam.oy)*cam.fy+(fzz-cam.lz-cam.oz)*cam.fz;
+  }
+  const k=1-Math.exp(-Math.min(0.05,dt)/0.3);
+  cam.lx+=(gx-cam.lx)*k;cam.ly+=(gy-cam.ly)*k;cam.lz+=(gz-cam.lz)*k;
+  cam.vx=cam.tx+cam.lx;cam.vy=cam.ty+cam.ly;cam.vz=cam.tz+cam.lz;
+  cam.focus+=(Math.max(20,fz)-cam.focus)*(1-Math.exp(-Math.min(0.05,dt)/0.25));
+}
+function resetView(){cam.yaw=CAM0.yaw;cam.pitch=CAM0.pitch;cam.tdist=CAM0.dist;cam.vyaw=cam.vpitch=0;}
+
+// ---- the canvas and its size ----
+let cv=$("c"),W=1,H=1,DPR=1,Fpx=1;
+const ov=$("ov"),octx=ov.getContext("2d");
+function sizeCanvas(){
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  W=Math.max(1,Math.round(innerWidth*DPR));H=Math.max(1,Math.round(innerHeight*DPR));
+  cv.width=W;cv.height=H;ov.width=W;ov.height=H;Fpx=(H/2)/Math.tan(FOV/2);
+}
+function fcss(){return Fpx/DPR;}
+
+// ---- what is drawn this frame: every particle inside the ball, sorted far to near ----
+let inst=new Float32Array(8*4096),instS=new Float32Array(8*4096),keys=new Float64Array(4096),mInst=0;
+function ensureInst(cap){if(keys.length>=cap)return;let c=keys.length;while(c<cap)c*=2;
+  inst=new Float32Array(8*c);instS=new Float32Array(8*c);keys=new Float64Array(c);}
+function buildInstances(){
+  ensureInst(Math.min(32768,n+NMOTE+16));
+  const cap=keys.length,tx=cam.tx,ty=cam.ty,tz=cam.tz,lx=cam.lx,ly=cam.ly,lz=cam.lz,cox=cam.ox,coy=cam.oy,coz=cam.oz;
+  const fx=cam.fx,fy=cam.fy,fz=cam.fz,rx=cam.rx,rz=cam.rz,ux=cam.ux,uy=cam.uy,uz=cam.uz;
+  const V2=VIS*VIS,F0=FADE0,IW=1/(VIS-FADE0),near=4,lim=(W*0.5+90*DPR)/Fpx,limY=(H*0.5+90*DPR)/Fpx;
+  let m=0;
+  const total=n+NMOTE;
+  for(let i=0;i<total&&m<cap;i++){
+    const mote=i>=n,ii=mote?i-n:i;
+    let qx,qy,qz;   // from the world's centre: decides what is in the ball
+    if(mote){qx=wr(MX[ii]-tx);qy=wr(MY[ii]-ty);qz=wr(MZ[ii]-tz);}else{qx=X[ii]-tx;qy=Y[ii]-ty;qz=Z[ii]-tz;}
+    const d2=qx*qx+qy*qy+qz*qz;
+    if(d2>=V2)continue;
+    const px=qx-lx,py=qy-ly,pz=qz-lz;   // from the view's centre: what the camera sees
+    const vx=px-cox,vy=py-coy,vz=pz-coz,z=vx*fx+vy*fy+vz*fz;
+    if(z<near)continue;
+    const sx=(vx*rx+vz*rz)/z,sy=(vx*ux+vy*uy+vz*uz)/z;
+    if(sx>lim||sx<-lim||sy>limY||sy<-limY)continue;   // well outside the view
+    let e=1;if(d2>F0*F0){const t=(Math.sqrt(d2)-F0)*IW;e=1-t*t*(3-2*t);}
+    const o=m*8;
+    inst[o]=px;inst[o+1]=py;inst[o+2]=pz;inst[o+3]=mote?8:T[ii];
+    if(mote){inst[o+4]=0;inst[o+5]=0;inst[o+6]=0;}else{inst[o+4]=VX[ii];inst[o+5]=VY[ii];inst[o+6]=VZ[ii];}
+    inst[o+7]=e;
+    let zq=(z*8)|0;if(zq>65535)zq=65535;
+    keys[m]=(65535-zq)*32768+m;m++;
+  }
+  const ks=keys.subarray(0,m);ks.sort();
+  for(let s=0;s<m;s++){const o=(ks[s]%32768)*8,d=s*8;
+    instS[d]=inst[o];instS[d+1]=inst[o+1];instS[d+2]=inst[o+2];instS[d+3]=inst[o+3];
+    instS[d+4]=inst[o+4];instS[d+5]=inst[o+5];instS[d+6]=inst[o+6];instS[d+7]=inst[o+7];}
+  mInst=m;
+}
+// the lens, shared by both renderers
+function lensParams(){
+  return {rad:3.8,focus:cam.focus,aper:P.dof*45,maxCoc:46*DPR,streak:P.dt*P.trail*9,
+    fogK:P.fog*2.6/760,fogZ:Math.max(0,cam.dist-0.4*L),near:4};
+}
+const BG_TOP=[0.055,0.055,0.15],BG_BOT=[0.008,0.010,0.028],FOGC=[0.10,0.12,0.30];
+
+// ---- WebGL2 renderer ----
+function makeGL(canvas){
+  const gl=canvas.getContext("webgl2",{alpha:false,antialias:false,depth:false,stencil:false,
+    premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:"high-performance"});
+  if(!gl)return null;
+  const hdr=!!gl.getExtension("EXT_color_buffer_float");
+  function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+  function prog(vs,fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));
+    gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));p._u={};return p;}
+  function U(p,nm){let l=p._u[nm];if(l===undefined){l=gl.getUniformLocation(p,nm);p._u[nm]=l;}return l;}
+
+  const VS_P=`#version 300 es
+  precision highp float;
+  layout(location=0) in vec2 aC;
+  layout(location=1) in vec4 aP;   // position relative to the target; species (8 = a mote)
+  layout(location=2) in vec4 aV;   // velocity; fade at the rim of the ball
+  uniform vec3 uCam,uRt,uUp,uFw,uCols[9];
+  uniform vec2 uHalf;
+  uniform float uF,uRad,uFocus,uAper,uMaxCoc,uStreak,uFogK,uFogZ,uNear;
+  out vec2 vL,vS;out float vLen,vQ,vAA,vA,vFog;out vec3 vCol;
+  void main(){
+    bool mote=aP.w>7.5;
+    vec3 v=aP.xyz-uCam;float z=dot(v,uFw);
+    if(z<uNear){gl_Position=vec4(2.,2.,2.,1.);vL=vS=vec2(0.);vLen=vQ=vAA=vA=vFog=0.;vCol=vec3(0.);return;}
+    vec2 sh=vec2(dot(v,uRt),dot(v,uUp))/z*uF;
+    vec3 vt=v-aV.xyz*(mote?0.:uStreak);float zt=max(dot(vt,uFw),uNear);
+    vec2 st=vec2(dot(vt,uRt),dot(vt,uUp))/zt*uF;
+    float rad=uRad*(mote?.3:1.),rs=uF*rad/z;
+    float coc=min(uAper*uF*abs(z-uFocus)/(z*uFocus),uMaxCoc);
+    float R=max(rs+coc,.9);
+    vec2 d=sh-st;float ln=length(d);
+    float cap=uF*.12;if(ln>cap){d*=cap/ln;ln=cap;st=sh-d;}
+    vec2 a=ln>1e-3?d/ln:vec2(1.,0.),p=vec2(-a.y,a.x);
+    vec2 pos=mix(st-a*R,sh+a*R,aC.x*.5+.5)+p*aC.y*R;
+    vL=vec2(dot(pos-sh,a),dot(pos-sh,p))/R;vS=(pos-sh)/R;
+    vLen=ln/R;vQ=rs/R;vAA=1./R;
+    float fog=1.-exp(-uFogK*max(z-uFogZ,0.));
+    float qs=rs/(rs+coc+1e-6),cover=min(1.,(rs+coc)/.9);
+    vA=aV.w*(1.-.8*fog)*cover*cover*max(pow(qs,1.4),.07)*(mote?.38:1.);
+    vFog=fog*.85;vCol=uCols[int(aP.w+.5)];
+    gl_Position=vec4(pos/uHalf,0.,1.);
+  }`;
+  const FS_P=`#version 300 es
+  precision highp float;
+  in vec2 vL,vS;in float vLen,vQ,vAA,vA,vFog;in vec3 vCol;
+  uniform vec3 uLight,uHv,uFogC;
+  out vec4 o;
+  void main(){
+    float s=vL.x,t=vL.y;
+    float dc=s>0.?length(vL):(s<-vLen?length(vec2(s+vLen,t)):abs(t));
+    if(dc>=1.)discard;
+    float q=vQ,dh=length(vS),blur=clamp(1.-q,0.,1.);
+    float w=clamp(max(blur,vAA*1.5),.001,1.);
+    float head=1.-smoothstep(1.-w,1.,dh);
+    head*=mix(1.,.7+.55*smoothstep(.45,.96,dh),smoothstep(.2,.65,blur));   // bokeh: a brighter rim
+    float tail=0.;
+    if(vLen>.05){float al=clamp(1.+s/vLen,0.,1.);tail=(1.-dc)*al*al*.55;}
+    vec2 u=vS/max(q,1e-3);
+    vec3 nr=vec3(u,sqrt(max(0.,1.-dot(u,u))));
+    float lam=max(dot(nr,uLight),0.),sp=pow(max(dot(nr,uHv),0.),28.),rim=pow(1.-nr.z,3.);
+    vec3 lit=vCol*(.2+.95*lam)+vec3(sp*.85)+vCol*rim*.55;
+    vec3 c=mix(lit,vCol*.78,smoothstep(.1,.7,blur));
+    float a=max(head,tail);
+    vec3 col=head>=tail?c:vCol*.9;
+    col=mix(col,uFogC,vFog);
+    a*=vA;o=vec4(col*a,a);
+  }`;
+  const VS_Q=`#version 300 es
+  out vec2 vUv;
+  void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vUv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
+  const FS_DOWN=`#version 300 es
+  precision highp float;
+  in vec2 vUv;uniform sampler2D uT;uniform vec2 uTx;uniform float uTh;out vec4 o;
+  void main(){
+    vec3 c=(texture(uT,vUv+uTx*vec2(-1.,-1.)).rgb+texture(uT,vUv+uTx*vec2(1.,-1.)).rgb
+           +texture(uT,vUv+uTx*vec2(-1.,1.)).rgb+texture(uT,vUv+uTx*vec2(1.,1.)).rgb)*.25;
+    if(uTh>0.){float b=max(c.r,max(c.g,c.b));float k=clamp((b-uTh*.5)/uTh,0.,1.);c*=k*k;}
+    o=vec4(c,1.);
+  }`;
+  const FS_UP=`#version 300 es
+  precision highp float;
+  in vec2 vUv;uniform sampler2D uT;uniform vec2 uTx;out vec4 o;
+  void main(){
+    vec3 c=texture(uT,vUv).rgb*4.;
+    c+=(texture(uT,vUv+vec2(uTx.x,0.)).rgb+texture(uT,vUv-vec2(uTx.x,0.)).rgb
+       +texture(uT,vUv+vec2(0.,uTx.y)).rgb+texture(uT,vUv-vec2(0.,uTx.y)).rgb)*2.;
+    c+=texture(uT,vUv+uTx).rgb+texture(uT,vUv-uTx).rgb
+      +texture(uT,vUv+vec2(uTx.x,-uTx.y)).rgb+texture(uT,vUv+vec2(-uTx.x,uTx.y)).rgb;
+    o=vec4(c/16.,1.);
+  }`;
+  const FS_COMP=`#version 300 es
+  precision highp float;
+  in vec2 vUv;uniform sampler2D uS,uB;uniform float uGlow,uSeed;uniform vec3 uTop,uBot;out vec4 o;
+  float hash(uvec2 p){uint h=p.x*1597334677u^p.y*3812015801u^uint(uSeed)*2654435769u;
+    h^=h>>16;h*=2246822519u;h^=h>>13;h*=3266489917u;h^=h>>16;return float(h)/4294967295.;}
+  void main(){
+    vec4 s=texture(uS,vUv);
+    vec3 bg=mix(uBot,uTop,smoothstep(0.,1.,vUv.y));
+    vec2 g=(vUv-vec2(.5,1.15))*vec2(1.25,1.);bg+=uTop*.9*exp(-dot(g,g)*3.2);   // light from far above
+    vec3 c=bg*(1.-s.a)+s.rgb+texture(uB,vUv).rgb*uGlow;
+    c=1.-exp(-c*1.8);
+    c+=(hash(uvec2(gl_FragCoord.xy))-.5)/255.;
+    o=vec4(c,1.);
+  }`;
+  const pP=prog(VS_P,FS_P),pDown=prog(VS_Q,FS_DOWN),pUp=prog(VS_Q,FS_UP),pComp=prog(VS_Q,FS_COMP);
+
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+  const qb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,qb);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const ib=gl.createBuffer();let ibCap=0;gl.bindBuffer(gl.ARRAY_BUFFER,ib);
+  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,32,0);gl.vertexAttribDivisor(1,1);
+  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.FLOAT,false,32,16);gl.vertexAttribDivisor(2,1);
+  gl.bindVertexArray(null);
+  const vaoQ=gl.createVertexArray();
+
+  function mkTarget(w,h){
+    const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+    if(hdr)gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,w,h);else gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+    return {t,f,w,h};
+  }
+  function freeTarget(o){gl.deleteTexture(o.t);gl.deleteFramebuffer(o.f);}
+  let scene=null,mips=[];
+  function resize(){
+    if(scene)freeTarget(scene);mips.forEach(freeTarget);mips=[];
+    scene=mkTarget(W,H);
+    let w=W,h=H;for(let i=0;i<6;i++){w=Math.max(1,w>>1);h=Math.max(1,h>>1);mips.push(mkTarget(w,h));if(w<4&&h<4)break;}
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  }
+  const lv=[-0.5,0.62,0.6],ll=Math.hypot(lv[0],lv[1],lv[2]);for(let i=0;i<3;i++)lv[i]/=ll;
+  const hv=[lv[0],lv[1],lv[2]+1],hl=Math.hypot(hv[0],hv[1],hv[2]);for(let i=0;i<3;i++)hv[i]/=hl;
+  let fseed=0;
+  function render(){
+    const m=mInst,lp=lensParams();
+    gl.bindBuffer(gl.ARRAY_BUFFER,ib);
+    if(m*8>ibCap){ibCap=Math.max(m*8,8*4096)*2;gl.bufferData(gl.ARRAY_BUFFER,ibCap*4,gl.DYNAMIC_DRAW);}
+    if(m)gl.bufferSubData(gl.ARRAY_BUFFER,0,instS,0,m*8);
+    // 1. the particles, far to near, into the HDR scene
+    gl.bindFramebuffer(gl.FRAMEBUFFER,scene.f);gl.viewport(0,0,W,H);
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(pP);
+    gl.uniform3f(U(pP,"uCam"),cam.ox,cam.oy,cam.oz);
+    gl.uniform3f(U(pP,"uRt"),cam.rx,0,cam.rz);gl.uniform3f(U(pP,"uUp"),cam.ux,cam.uy,cam.uz);
+    gl.uniform3f(U(pP,"uFw"),cam.fx,cam.fy,cam.fz);
+    gl.uniform3fv(U(pP,"uCols"),colRgb);
+    gl.uniform2f(U(pP,"uHalf"),W/2,H/2);
+    gl.uniform1f(U(pP,"uF"),Fpx);gl.uniform1f(U(pP,"uRad"),lp.rad);gl.uniform1f(U(pP,"uFocus"),lp.focus);
+    gl.uniform1f(U(pP,"uAper"),lp.aper);gl.uniform1f(U(pP,"uMaxCoc"),lp.maxCoc);gl.uniform1f(U(pP,"uStreak"),lp.streak);
+    gl.uniform1f(U(pP,"uFogK"),lp.fogK);gl.uniform1f(U(pP,"uFogZ"),lp.fogZ);gl.uniform1f(U(pP,"uNear"),lp.near);
+    gl.uniform3f(U(pP,"uLight"),lv[0],lv[1],lv[2]);gl.uniform3f(U(pP,"uHv"),hv[0],hv[1],hv[2]);
+    gl.uniform3f(U(pP,"uFogC"),FOGC[0],FOGC[1],FOGC[2]);
+    gl.bindVertexArray(vao);
+    if(m)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,m);
+    gl.bindVertexArray(vaoQ);
+    // 2. bloom: down the pyramid with a soft threshold, then back up, adding as it goes
+    gl.disable(gl.BLEND);gl.useProgram(pDown);gl.uniform1i(U(pDown,"uT"),0);gl.activeTexture(gl.TEXTURE0);
+    let src=scene;
+    for(let i=0;i<mips.length;i++){const d=mips[i];
+      gl.bindFramebuffer(gl.FRAMEBUFFER,d.f);gl.viewport(0,0,d.w,d.h);gl.bindTexture(gl.TEXTURE_2D,src.t);
+      gl.uniform2f(U(pDown,"uTx"),0.5/src.w*2,0.5/src.h*2);gl.uniform1f(U(pDown,"uTh"),i===0?0.3:0);
+      gl.drawArrays(gl.TRIANGLES,0,3);src=d;}
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.useProgram(pUp);gl.uniform1i(U(pUp,"uT"),0);
+    for(let i=mips.length-1;i>0;i--){const s=mips[i],d=mips[i-1];
+      gl.bindFramebuffer(gl.FRAMEBUFFER,d.f);gl.viewport(0,0,d.w,d.h);gl.bindTexture(gl.TEXTURE_2D,s.t);
+      gl.uniform2f(U(pUp,"uTx"),1/s.w,1/s.h);gl.drawArrays(gl.TRIANGLES,0,3);}
+    gl.disable(gl.BLEND);
+    // 3. composite over the deep, tone-mapped and dithered
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(pComp);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,scene.t);gl.uniform1i(U(pComp,"uS"),0);
+    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mips[0].t);gl.uniform1i(U(pComp,"uB"),1);
+    gl.uniform1f(U(pComp,"uGlow"),P.glow*0.85);gl.uniform1f(U(pComp,"uSeed"),fseed=(fseed+1)%61);
+    gl.uniform3f(U(pComp,"uTop"),BG_TOP[0],BG_TOP[1],BG_TOP[2]);gl.uniform3f(U(pComp,"uBot"),BG_BOT[0],BG_BOT[1],BG_BOT[2]);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  return {kind:"webgl2",resize,render,hdr};
+}
+
+// ---- Canvas fallback: the same sorted list, as pre-lit sprites ----
+let R2D=null;
+function makeCanvas2D(canvas){
+  const ctx=canvas.getContext("2d",{alpha:false});
+  if(!ctx)return null;
+  let spr=[];
+  const r={kind:"canvas",resize(){},sprites(){
+    spr=[];
+    for(let t=0;t<9;t++){const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");
+      const rr=colRgb[t*3]*255|0,gg=colRgb[t*3+1]*255|0,bb=colRgb[t*3+2]*255|0;
+      const gr=g.createRadialGradient(24,22,2,32,32,31);
+      gr.addColorStop(0,"rgba("+Math.min(255,rr+120)+","+Math.min(255,gg+120)+","+Math.min(255,bb+120)+",1)");
+      gr.addColorStop(0.45,"rgb("+rr+","+gg+","+bb+")");
+      gr.addColorStop(0.92,"rgb("+(rr*.35|0)+","+(gg*.35|0)+","+(bb*.35|0)+")");
+      gr.addColorStop(1,"rgba("+(rr*.35|0)+","+(gg*.35|0)+","+(bb*.35|0)+",0)");
+      g.fillStyle=gr;g.beginPath();g.arc(32,32,32,0,TAU);g.fill();spr.push(c);}
+  },render(){
+    const lp=lensParams();
+    const bg=ctx.createLinearGradient(0,0,0,H);
+    bg.addColorStop(0,"rgb("+(BG_TOP[0]*420|0)+","+(BG_TOP[1]*420|0)+","+(BG_TOP[2]*420|0)+")");
+    bg.addColorStop(1,"rgb("+(BG_BOT[0]*420|0)+","+(BG_BOT[1]*420|0)+","+(BG_BOT[2]*420|0)+")");
+    ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+    const hw=W/2,hh=H/2;
+    for(let s=0;s<mInst;s++){const o=s*8,mote=instS[o+3]>7.5;
+      const vx=instS[o]-cam.ox,vy=instS[o+1]-cam.oy,vz=instS[o+2]-cam.oz,z=vx*cam.fx+vy*cam.fy+vz*cam.fz;
+      if(z<lp.near)continue;
+      const sx=hw+(vx*cam.rx+vz*cam.rz)/z*Fpx,sy=hh-(vx*cam.ux+vy*cam.uy+vz*cam.uz)/z*Fpx;
+      const rs=Fpx*lp.rad*(mote?0.3:1)/z,coc=Math.min(lp.aper*Fpx*Math.abs(z-lp.focus)/(z*lp.focus),lp.maxCoc);
+      const R=Math.max(rs+coc,0.9),qs=rs/(rs+coc+1e-6),cover=Math.min(1,(rs+coc)/0.9);
+      const fog=1-Math.exp(-lp.fogK*Math.max(z-lp.fogZ,0));
+      const a=instS[o+7]*(1-0.8*fog)*cover*cover*Math.max(Math.pow(qs,1.4),0.07)*(mote?0.38:1);
+      if(a<0.01)continue;
+      ctx.globalAlpha=Math.min(1,a);ctx.drawImage(spr[mote?8:instS[o+3]|0],sx-R,sy-R,2*R,2*R);
+    }
+    ctx.globalAlpha=1;
+  }};
+  return r;
+}
+
+// ---- renderer selection: WebGL2 if it works, otherwise the Canvas fallback (?2d forces it) ----
+let REN=null;
+function initRenderer(){
+  sizeCanvas();
+  if(!/[?&]2d\b/.test(location.search)){
+    try{REN=makeGL(cv);}catch(err){console.warn("WebGL2 renderer failed, using Canvas:",err);REN=null;
+      const c2=document.createElement("canvas");c2.id="c";c2.setAttribute("role","img");
+      c2.setAttribute("aria-label",cv.getAttribute("aria-label"));cv.replaceWith(c2);cv=c2;sizeCanvas();}
+  }
+  if(!REN){R2D=REN=makeCanvas2D(cv);}
+  REN.resize();
+}
+addEventListener("resize",()=>{sizeCanvas();REN.resize();});
+
+// ---- audio: the swarm conducts a generative ambient piece ----
+let actx=null,master,dFilt,dGain,send,notes=[],eSm=0,ePk=1,audioOn=0,lastNote=0,noteGap=1;
+function audioInit(){
+  actx=new (window.AudioContext||window.webkitAudioContext)();
+  master=actx.createGain();master.gain.value=0;master.connect(actx.destination);
+  const dl=actx.createDelay(1),fb=actx.createGain(),dlp=actx.createBiquadFilter();
+  dl.delayTime.value=0.52;fb.gain.value=0.46;dlp.type="lowpass";dlp.frequency.value=1600;
+  send=actx.createGain();send.gain.value=0.7;
+  send.connect(dl);dl.connect(dlp);dlp.connect(fb);fb.connect(dl);dl.connect(master);
+  dFilt=actx.createBiquadFilter();dFilt.type="lowpass";dFilt.frequency.value=320;dFilt.Q.value=3;
+  dGain=actx.createGain();dGain.gain.value=0.06;
+  dFilt.connect(dGain);dGain.connect(master);dGain.connect(send);
+  [41.2,61.8,82.4].forEach((f,i)=>{const o=actx.createOscillator();   // a deeper drone: E1, B1, E2
+    o.type=i?"sawtooth":"triangle";o.frequency.value=f;o.detune.value=(i-1)*5;o.connect(dFilt);o.start();});
+  const lfo=actx.createOscillator(),lg=actx.createGain();
+  lfo.frequency.value=0.04;lg.gain.value=220;lfo.connect(lg);lg.connect(dFilt.frequency);lfo.start();
+  for(let o=0;o<4;o++)for(const s of [0,3,5,7,10])notes.push(82.4*Math.pow(2,(s+12*o)/12)); // E minor pentatonic
+}
+function note(Lv,now){
+  const f=notes[(Math.random()*Math.max(3,(Lv*notes.length)|0))|0];
+  const o=actx.createOscillator(),g=actx.createGain(),rel=3+Math.random()*3;
+  o.type="sine";o.frequency.value=f;o.connect(g);g.connect(master);g.connect(send);
+  g.gain.setValueAtTime(0.0001,now);g.gain.linearRampToValueAtTime(0.1,now+0.04);
+  g.gain.exponentialRampToValueAtTime(0.0008,now+0.04+rel);
+  o.start(now);o.stop(now+rel+0.2);
+}
+function audioToggle(){
+  if(!actx)audioInit();
+  if(actx.state==="suspended")actx.resume();
+  audioOn^=1;
+  master.gain.setTargetAtTime(audioOn?0.5:0,actx.currentTime,0.4);
+  const b=$("bAud");b.classList.toggle("act",!!audioOn);b.innerHTML=audioOn?"&#128266; Audio":"&#128263; Audio";
+}
+
+// ---- picking: which form is under a point of the screen ----
+const PJ={x:0,y:0,z:0};
+function project(x,y,z){   // world → css px, false when behind the camera
+  const vx=x-cam.vx-cam.ox,vy=y-cam.vy-cam.oy,vz=z-cam.vz-cam.oz,d=vx*cam.fx+vy*cam.fy+vz*cam.fz;
+  PJ.z=d;if(d<4)return false;
+  const F=fcss()/d;PJ.x=innerWidth/2+(vx*cam.rx+vz*cam.rz)*F;PJ.y=innerHeight/2-(vx*cam.ux+vy*cam.uy+vz*cam.uz)*F;
+  return true;
+}
+function formOf(i,cap){   // the form a particle belongs to, as a list of ids, or null if it is too small
+  bfsTrunc=false;const e=bfs(i,cap,0);if(e<MINBODY)return null;
+  const ids=new Int32Array(Math.min(e,CAP));for(let q=0;q<ids.length;q++)ids[q]=ID[queue[q]];
+  return {ids,n:ids.length};
+}
+let candI=new Int32Array(64),candD=new Float32Array(64);
+function pickAt(px,py){
+  if(!n)return null;
+  if(!gridOK){renew();buildGrid();}
+  const V2=VIS*VIS,F=fcss();let nc=0;
+  for(let i=0;i<n;i++){
+    const qx=X[i]-cam.tx,qy=Y[i]-cam.ty,qz=Z[i]-cam.tz;if(qx*qx+qy*qy+qz*qz>=V2)continue;   // not drawn
+    if(!project(X[i],Y[i],Z[i]))continue;
+    const dx=PJ.x-px,dy=PJ.y-py,d2=dx*dx+dy*dy,hr=Math.max(14,F*0.3*RM/PJ.z);
+    if(d2>=hr*hr)continue;
+    if(nc===candI.length){const a=new Int32Array(nc*2),b=new Float32Array(nc*2);a.set(candI);b.set(candD);candI=a;candD=b;}
+    candI[nc]=i;candD[nc]=d2;nc++;
+  }
+  const ord=Array.from({length:nc},(_,q)=>q).sort((a,b)=>candD[a]-candD[b]);
+  gen++;
+  for(let t=0;t<ord.length&&t<8;t++){const i=candI[ord[t]];if(stamp[i]===gen)continue;
+    const h=formOf(i,CAP);if(h)return h;}   // the nearest particle that belongs to a form
+  return null;
+}
+function largestNearCentre(){
+  if(!n)return null;
+  if(!gridOK){renew();buildGrid();}
+  const R=0.6*cam.dist*Math.tan(FOV/2)*Math.min(innerWidth,innerHeight)/innerHeight,RR=R*R;
+  gen++;let best=null,bs=0;
+  for(let i=0;i<n;i++){
+    if(stamp[i]===gen)continue;
+    const dx=X[i]-cam.vx,dy=Y[i]-cam.vy,dz=Z[i]-cam.vz;if(dx*dx+dy*dy+dz*dz>RR)continue;
+    bfsTrunc=false;const e=bfs(i,CAP,0);
+    if(e>bs&&e>=MINBODY){bs=e;best=new Int32Array(Math.min(e,CAP));for(let q=0;q<best.length;q++)best[q]=ID[queue[q]];}
+  }
+  return best?{ids:best,n:best.length}:null;
+}
+
+// ---- following and towing ----
+function msg(s){const m=$("msg");m.textContent=s;m.style.opacity=1;$("hint").style.opacity=0;
+  clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.opacity=0,4500);}
+function samePick(hit){   // clicking or grabbing the form you already follow keeps it
+  if(!folN)return false;
+  let c=0;for(let q=0;q<hit.n;q++)if(AFF[hit.ids[q]]>=CORE)c++;
+  return c>=0.5*Math.min(hit.n,Math.max(1,coreSize()));
+}
+function follow(hit){
+  if(samePick(hit)){msg("Still following this form.");return;}
+  bond(hit);msg("Following a form of "+hit.n+" particles.");
+}
+function unfollow(){if(folN){folN=0;msg("Let go.");}}
+function toggleFollow(){
+  if(folN){unfollow();return;}
+  const h=largestNearCentre();if(h)follow(h);else msg("No form near the centre of the view.");
+}
+function setPaused(v){P.paused=v?1:0;$("bPause").innerHTML=P.paused?"&#9654; Play":"&#10073;&#10073; Pause";}
+function startTow(hit,sx,sy){
+  if(P.paused)setPaused(false);   // a frozen form cannot be towed
+  tow.list.set(hit.ids.subarray(0,hit.n));tow.n=hit.n;
+  body(tow.list,tow.n,null);rayPlane(sx,sy,B.x,B.y,B.z);
+  tow.ox=B.x-RP.x;tow.oy=B.y-RP.y;tow.oz=B.z-RP.z;tow.sx=sx;tow.sy=sy;tow.on=true;
+  if(!samePick(hit)){bond(hit);msg("Towing a form of "+hit.n+" particles.");}   // once released, the camera follows it
+}
+function panBy(dx,dy){   // css px: drifting by hand lets go of the form
+  folN=0;cam.cvx=cam.cvy=cam.cvz=0;const s=cam.dist/fcss();
+  shiftCentre((-cam.rx*dx+cam.ux*dy)*s,cam.uy*dy*s,(-cam.rz*dx+cam.uz*dy)*s);
+}
+function edgeScroll(){   // towing to the edge of the screen carries the view along
+  if(!tow.on)return;const m=60,w=innerWidth,h=innerHeight;let ex=0,ey=0;
+  if(tow.sx<m)ex=-(m-tow.sx)/m;else if(tow.sx>w-m)ex=(tow.sx-w+m)/m;
+  if(tow.sy<m)ey=-(m-tow.sy)/m;else if(tow.sy>h-m)ey=(tow.sy-h+m)/m;
+  if(ex||ey){const s=9*cam.dist/fcss();shiftCentre((cam.rx*ex-cam.ux*ey)*s,-cam.uy*ey*s,(cam.rz*ex-cam.uz*ey)*s);}
+}
+function zoomBy(f){cam.tdist=Math.max(0.12*L,Math.min(2.4*L,cam.tdist*f));}
+
+// ---- the overlay: brackets around the form you follow, and the one under the cursor ----
+const BX={x:0,y:0,ok:false};
+function brackets(list,cnt,w,col,lw){
+  BX.ok=false;if(!cnt)return;
+  body(list,cnt,w);if(!project(B.x,B.y,B.z))return;
+  const bx=PJ.x,by=PJ.y,core=w&&coreSize()>=3;let x0=bx,x1=bx,y0=by,y1=by;
+  for(let q=0;q<cnt;q++){if(core&&w[q]<CORE)continue;
+    const i=INV[list[q]];if(!project(B.x+wr(X[i]-B.x),B.y+wr(Y[i]-B.y),B.z+wr(Z[i]-B.z)))continue;
+    if(PJ.x<x0)x0=PJ.x;else if(PJ.x>x1)x1=PJ.x;if(PJ.y<y0)y0=PJ.y;else if(PJ.y>y1)y1=PJ.y;}
+  x0-=9;y0-=9;x1+=9;y1+=9;const Lb=Math.min(13,(x1-x0)/3,(y1-y0)/3);
+  octx.strokeStyle=col;octx.lineWidth=lw;octx.beginPath();
+  octx.moveTo(x0,y0+Lb);octx.lineTo(x0,y0);octx.lineTo(x0+Lb,y0);
+  octx.moveTo(x1-Lb,y0);octx.lineTo(x1,y0);octx.lineTo(x1,y0+Lb);
+  octx.moveTo(x1,y1-Lb);octx.lineTo(x1,y1);octx.lineTo(x1-Lb,y1);
+  octx.moveTo(x0+Lb,y1);octx.lineTo(x0,y1);octx.lineTo(x0,y1-Lb);
+  octx.stroke();BX.x=bx;BX.y=by;BX.ok=true;
+}
+function drawOverlay(){
+  octx.setTransform(DPR,0,0,DPR,0,0);octx.clearRect(0,0,innerWidth,innerHeight);
+  if(hover&&!tow.on&&!drag)brackets(hover.ids,hover.n,null,"rgba(170,158,255,.45)",1);
+  if(folN)brackets(fol,folN,folW,tow.on?"rgba(255,210,74,.95)":"rgba(170,158,255,.9)",1.5);
+  if(tow.on&&BX.ok){octx.strokeStyle="rgba(255,210,74,.55)";octx.lineWidth=1;octx.setLineDash([3,4]);
+    octx.beginPath();octx.moveTo(tow.sx,tow.sy);octx.lineTo(BX.x,BX.y);octx.stroke();octx.setLineDash([]);}
+}
+
+// ---- pointer: orbit, follow, tow, drift, zoom, stir ----
+let drag=null;const ptrs=new Map(),pointer={x:0,y:0,in:false};
+function mouseWorld(){   // the point under the cursor in the plane through the view's centre, facing the camera
+  rayPlane(mouse.x,mouse.y,cam.vx,cam.vy,cam.vz);mouse.wx=RP.x;mouse.wy=RP.y;mouse.wz=RP.z;
+}
+function setCursor(){
+  cv.className=drag&&drag.kind==="pan"&&drag.moved?"panning":tow.on||(drag&&drag.kind==="orbit"&&drag.moved)?"grabbing":
+    mouse.mode!==0?"stir":hover?"can-grab":"";
+}
+function bindPointer(){
+  cv.addEventListener("contextmenu",e=>e.preventDefault());
+  cv.addEventListener("pointerdown",e=>{
+    cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});$("hint").style.opacity=0;
+    if(ptrs.size===2){tow.on=false;mouse.act=false;const [a,b]=[...ptrs.values()];
+      drag={kind:"pinch",d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2};setCursor();return;}
+    if(ptrs.size>2)return;
+    cam.vyaw=cam.vpitch=0;
+    const base={x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,t:performance.now(),moved:false};
+    if(e.button===1||e.button===2||e.shiftKey){drag=Object.assign({kind:"pan"},base);setCursor();return;}
+    const hit=pickAt(e.clientX,e.clientY);
+    if(mouse.mode===0)drag=Object.assign({kind:hit?"grab":"orbit",hit},base);
+    else{drag=Object.assign({kind:"stir",hit},base);
+      if(!hit){mouse.act=true;mouse.x=e.clientX;mouse.y=e.clientY;mouseWorld();}}
+    setCursor();
+  });
+  cv.addEventListener("pointermove",e=>{
+    const p=ptrs.get(e.pointerId);if(p){p.x=e.clientX;p.y=e.clientY;}
+    if(e.pointerType!=="touch"){pointer.x=e.clientX;pointer.y=e.clientY;pointer.in=true;}
+    if(!drag)return;
+    if(drag.kind==="pinch"){if(ptrs.size<2)return;const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,
+        x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+      zoomBy(drag.d/d);if(!folN)panBy(x-drag.x,y-drag.y);drag.d=d;drag.x=x;drag.y=y;return;}
+    if(!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<5)return;
+    const first=!drag.moved;drag.moved=true;
+    const dx=e.clientX-drag.lx,dy=e.clientY-drag.ly,now=performance.now(),dt=Math.max(1,now-drag.t)/1000;
+    drag.lx=e.clientX;drag.ly=e.clientY;drag.t=now;
+    if(drag.kind==="pan")panBy(dx,dy);
+    else if(drag.kind==="orbit"){const a=-dx*0.006,b=dy*0.006;cam.yaw+=a;cam.pitch+=b;
+      cam.vyaw=cam.vyaw*0.6+(a/dt)*0.4;cam.vpitch=cam.vpitch*0.6+(b/dt)*0.4;}
+    else if(drag.kind==="stir"){mouse.act=true;mouse.x=e.clientX;mouse.y=e.clientY;}
+    else if(drag.kind==="grab"){if(first)startTow(drag.hit,drag.x0,drag.y0);tow.sx=e.clientX;tow.sy=e.clientY;}
+    setCursor();
+  });
+  const up=e=>{
+    if(!ptrs.delete(e.pointerId)||!drag)return;
+    if(drag.kind==="pinch"){if(ptrs.size<2)drag=null;setCursor();return;}
+    if(drag.kind==="grab"){if(drag.moved)tow.on=false;else follow(drag.hit);}
+    else if(drag.kind==="stir"){mouse.act=false;if(!drag.moved&&drag.hit)follow(drag.hit);}
+    else if(drag.kind==="orbit"){if(!drag.moved)unfollow();else if(performance.now()-drag.t>90)cam.vyaw=cam.vpitch=0;}
+    else if(drag.kind==="pan"&&!drag.moved)unfollow();
+    drag=null;setCursor();
+  };
+  cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+  cv.addEventListener("pointerleave",()=>{pointer.in=false;if(!drag){hover=null;setCursor();}});
+  cv.addEventListener("wheel",e=>{e.preventDefault();$("hint").style.opacity=0;
+    zoomBy(Math.exp((e.deltaMode===1?e.deltaY*16:e.deltaY)*0.0012));},{passive:false});
+}
+let hoverT=0;
+function hoverUpdate(t){   // which form is under the cursor, five times a second (mouse only)
+  if(COARSE||drag||!pointer.in||mouse.mode!==0||t-hoverT<200)return;hoverT=t;
+  hover=pickAt(pointer.x,pointer.y);setCursor();
+}
+const ring=$("ring");
+function updateRing(){
+  if(!mouse.act){ring.style.display="none";return;}
+  const d=2*mouse.R*RM/R0*fcss()/cam.dist;
+  ring.style.display="block";ring.style.width=ring.style.height=d+"px";
+  ring.style.left=mouse.x+"px";ring.style.top=mouse.y+"px";ring.classList.toggle("pull",mouse.mode<0);
+}
+// keyboard: arrows drift, shift + arrows tow the form you follow
+const held=new Set();let shiftKey=false;
+function keyInput(){
+  let ax=0,ay=0;
+  if(held.has("ArrowLeft"))ax--;if(held.has("ArrowRight"))ax++;
+  if(held.has("ArrowUp"))ay--;if(held.has("ArrowDown"))ay++;
+  keyTow.x=keyTow.y=0;
+  if(!ax&&!ay)return;
+  if(shiftKey){if(folN){keyTow.x=ax;keyTow.y=ay;}}
+  else panBy(-ax*9,-ay*9);
+}
+
+// ---- loop ----
+const hud=$("hud");let last=performance.now(),acc=0,fps=60,evo=0,evc=0,hudT=0;
+function simStep(){step();if(evo&&++evc>80){evc=0;mutate(0.07);}}
+function updHud(t){
+  if(t-hudT<250)return;hudT=t;
+  const c=folN?Math.max(1,coreSize()):0;
+  hud.innerHTML=(fps|0)+" fps · "+n+" particles · "+P.k+" species<br>"+(c?"following · "+c:"free camera");
+  const fb=$("bFol");fb.classList.toggle("act",folN>0);fb.innerHTML=folN?"&#9678; Let go":"&#9678; Follow";
+}
+function frame(t){
+  requestAnimationFrame(frame);
+  let dtR=(t-last)/1000;last=t;if(dtR>0)fps+=(1/dtR-fps)*0.08;if(!(dtR>0))dtR=0;if(dtR>0.1)dtR=0.1;
+  updateCamera(dtR);keyInput();edgeScroll();
+  if(mouse.act)mouseWorld();
+  if(!P.paused){   // 60 steps a second, whatever the display's rate
+    acc+=dtR;let s=Math.floor(acc*60+0.3);if(s>2)s=2;
+    for(let i=0;i<s;i++)simStep();acc-=s/60;if(acc>2/60||acc<-0.5/60)acc=0;
+  }
+  renew();   // the centre may have moved by hand: the seam stays out of sight, paused or not
+  if(lost){lost=false;msg("The form dissolved into the soup.");}
+  updateView(dtR);hoverUpdate(t);
+  buildInstances();REN.render();drawOverlay();updateRing();
+  if(audioOn&&actx){
+    let s=0;for(let i=0;i<n;i++)s+=VX[i]*VX[i]+VY[i]*VY[i]+VZ[i]*VZ[i];
+    eSm+=((n?s/n:0)-eSm)*0.1;ePk=Math.max(ePk*0.995,eSm,1e-6);
+    const Lv=Math.min(1,eSm/ePk),now=actx.currentTime;
+    dFilt.frequency.setTargetAtTime(200+Lv*Lv*2000,now,0.25);
+    dGain.gain.setTargetAtTime(P.paused?0:0.045+0.05*Lv,now,0.3);
+    if(!P.paused&&now-lastNote>noteGap){lastNote=now;note(Lv,now);noteGap=(2.6-2*Lv)*(0.6+0.8*Math.random());}
+  }
+  updHud(t);
+}
+
+// ---- controls wiring ----
+const mModes=[[0,"&#10227; Orbit","Orbit: drag empty space to turn the camera, click a form to follow it, drag a form to tow it. Click to switch to Push (key C)."],
+  [1,"&#9995; Push","Push: drag to push the swarm away in a sphere under the cursor; shift- or right-drag drifts. Click to switch to Pull (key C)."],
+  [-1,"&#129522; Pull","Pull: drag to pull the swarm in; shift- or right-drag drifts. Click to switch to Orbit (key C)."]];
+function cycleMouse(){const i=mModes.findIndex(m=>m[0]===mouse.mode),nx=mModes[(i+1)%3],b=$("bMouse");
+  mouse.mode=nx[0];b.innerHTML=nx[1];b.title=nx[2];b.classList.toggle("act",mouse.mode!==0);hover=null;setCursor();}
+function setAuto(v){cam.auto=v?1:0;$("bOrb").classList.toggle("act",!!cam.auto);$("bOrb").setAttribute("aria-pressed",cam.auto?"true":"false");}
+$("bRand").onclick=()=>randMat();
+$("bReset").onclick=()=>spawn();
+$("bPause").onclick=()=>setPaused(!P.paused);
+$("bMouse").onclick=cycleMouse;
+document.querySelectorAll(".pre button").forEach(b=>b.onclick=()=>preset(b.dataset.p));
+$("bMut").onclick=()=>mutate(0.25);
+$("bEvo").onclick=function(){evo^=1;this.classList.toggle("act",!!evo);};
+$("bPal").onclick=()=>{pal=(pal+1)%pals.length;buildColors();buildMx();};
+$("bAud").onclick=audioToggle;
+$("bRng").onclick=randSettings;
+$("bDef").onclick=resetSettings;
+$("bFol").onclick=toggleFollow;
+$("bOrb").onclick=()=>setAuto(!cam.auto);
+$("bView").onclick=resetView;
+function snap(){
+  buildInstances();REN.render();   // draw and read back in the same task, so the frame is still there
+  const a=document.createElement("a"),
+    t=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19).replace(/[-:]/g,"").replace("T","-");
+  a.download="abyssus_"+($("seedIn").value||"shot")+"_"+t+".png";a.href=cv.toDataURL("image/png");a.click();}
+$("bSnap").onclick=snap;
+$("bSeed").onclick=()=>{const v=parseInt($("seedIn").value.trim(),36);if(!isNaN(v))genSeed(v);};
+$("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("bSeed").click();});
+addEventListener("keydown",e=>{
+  shiftKey=e.shiftKey;
+  if(e.target.tagName==="INPUT"||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key.startsWith("Arrow")){held.add(e.key);e.preventDefault();return;}
+  const c=e.key.toLowerCase();
+  if(c===" "){setPaused(!P.paused);e.preventDefault();}
+  else if(c==="r")randMat();else if(c==="m")mutate(0.25);
+  else if(c==="e")$("bEvo").click();else if(c==="p")$("bPal").click();
+  else if(c==="n")spawn();else if(c==="a")audioToggle();else if(c==="s")snap();
+  else if(c==="c")cycleMouse();else if(c==="f")toggleFollow();
+  else if(c==="o")setAuto(!cam.auto);else if(c==="0")resetView();
+  else if(c==="i")$("about").classList.toggle("show");
+  else if(c==="escape")$("about").classList.remove("show");
+  else if(c==="h")($("ui").classList.contains("hide")?$("tog"):$("x")).click();
+});
+addEventListener("keyup",e=>{shiftKey=e.shiftKey;held.delete(e.key);});
+addEventListener("blur",()=>{held.clear();shiftKey=false;});
+$("ab").onclick=()=>$("about").classList.add("show");
+$("aClose").onclick=()=>$("about").classList.remove("show");
+$("about").onclick=e=>{if(e.target===$("about"))$("about").classList.remove("show");};
+function hideUI(){$("ui").classList.add("hide");$("tog").style.display="block";}
+let hideT;function armHide(){clearTimeout(hideT);hideT=setTimeout(hideUI,15000);}
+["pointermove","pointerdown","input"].forEach(e=>$("ui").addEventListener(e,armHide));armHide();
+$("x").onclick=hideUI;
+$("tog").onclick=()=>{$("ui").classList.remove("hide");$("tog").style.display="none";armHide();};
+
+// ---- boot ----
+if(COARSE)$("hint").innerHTML="drag to orbit &middot; tap a form to follow it &middot; drag it to tow &middot; pinch to dive &middot; two fingers to drift";
+initRenderer();bindPointer();buildColors();setAuto(cam.auto);camBasis();
+randMat();spawn();
+setTimeout(()=>$("hint").style.opacity=0,9000);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
