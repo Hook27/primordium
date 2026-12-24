@@ -185,8 +185,9 @@ function setup(card){
   const dpr=Math.min(2,window.devicePixelRatio||1);
   let w=0,h=0,P=[],E={};
   function resize(){
-    w=cv.clientWidth||300;h=cv.clientHeight||158;
-    cv.width=w*dpr;cv.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+    const nw=cv.clientWidth||300,nh=cv.clientHeight||158;
+    if(nw===w&&nh===h)return;   // only the window changed (a phone's address bar): play on
+    w=nw;h=nh;cv.width=w*dpr;cv.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.fillStyle="#05060a";ctx.fillRect(0,0,w,h);init();
   }
   function init(){
