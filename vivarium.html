@@ -1217,7 +1217,8 @@ $("bExport").onclick=()=>{
     ()=>toast("kopiëren niet toegestaan"));
 };
 addEventListener("keydown",e=>{
-  if(e.target.tagName==="INPUT")return;
+  if(e.target.tagName==="INPUT"&&e.target.type!=="range")return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
   const c=e.key.toLowerCase();
   if(c==="r")$("bScan").click();
   else if(c==="m")$("bMut").click();

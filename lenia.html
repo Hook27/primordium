@@ -578,7 +578,8 @@ $("bSnap").onclick=snap;
 $("bSeed").onclick=()=>{const v=parseInt($("seedIn").value.trim(),36);if(!isNaN(v))genSeed(v);};
 $("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("bSeed").click();});
 addEventListener("keydown",e=>{
-  if(e.target.tagName==="INPUT")return;
+  if(e.target.tagName==="INPUT"&&e.target.type!=="range")return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
   const c=e.key.toLowerCase();
   if(c===" "){$("bPause").click();e.preventDefault();}
   else if(c==="r")randRule();else if(c==="m")mutate(0.25);
