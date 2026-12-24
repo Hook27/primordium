@@ -295,8 +295,12 @@ function bind(unit,t){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTU
 function quad(){gl.drawArrays(gl.TRIANGLES,0,3);}
 function gauss(sig){const w=[];let s=0;for(let i=0;i<5;i++){const g=Math.exp(-i*i/(2*sig*sig));w.push(g);s+=i?2*g:g;}
   return w.map(x=>x/s);}
-const pCopy=prog(VQ,F_COPY),pBlur1=prog(VQ,F_BLUR1),pBlur2=prog(VQ,F_BLUR2),
-      pDep=prog(V_DEP,F_DEP),pUpd=prog(VQ,F_UPD),pPts=prog(V_PTS,F_PTS),pComp=prog(VQ,F_COMP);
+let pCopy,pBlur1,pBlur2,pDep,pUpd,pPts,pComp;
+function mkProgs(){
+  pCopy=prog(VQ,F_COPY);pBlur1=prog(VQ,F_BLUR1);pBlur2=prog(VQ,F_BLUR2);
+  pDep=prog(V_DEP,F_DEP);pUpd=prog(VQ,F_UPD);pPts=prog(V_PTS,F_PTS);pComp=prog(VQ,F_COMP);
+}
+mkProgs();
 
 // ---- resources (rebuilt on resize / slider changes) ----
 let texW=0,texH=0,state=[],fboState=[],si=0;         // particle state (RGBA32F: x,y,vx,vy)
@@ -347,6 +351,14 @@ function resize(){
   mkFields();mkScreen();
 }
 addEventListener("resize",resize);
+// The graphics chip may drop everything at any time (sleep, a driver update). The rules live on the CPU:
+// build all of it again and spawn afresh.
+let glLost=false;
+cv.addEventListener("webglcontextlost",e=>{e.preventDefault();glLost=true;});
+cv.addEventListener("webglcontextrestored",()=>{
+  state=[];fboState=[];fA=[];fB=[];fboF=[];trail=[];fboTrail=[];b4=[];b8=[];fboB4=[];fboB8=[];
+  gl.getExtension("EXT_color_buffer_float");mkProgs();resize();mkState();glLost=false;
+});
 
 // ---- palettes ----
 const pals=[
@@ -597,6 +609,7 @@ function sampleEnergy(){   // read a 16x16 corner of the state texture: enough f
 const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,fr=0,adTries=2;
 function frame(t){
   requestAnimationFrame(frame);
+  if(glLost)return;
   const ft=t-last;last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
   if(!P.paused){sim();if(evo&&++evc>80){evc=0;mutate(0.07);}}
   render();

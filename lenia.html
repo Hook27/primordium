@@ -264,8 +264,12 @@ function bind(unit,t){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTU
 function quad(){gl.drawArrays(gl.TRIANGLES,0,3);}
 function gauss(sig){const w=[];let s=0;for(let i=0;i<5;i++){const g=Math.exp(-i*i/(2*sig*sig));w.push(g);s+=i?2*g:g;}
   return w.map(x=>x/s);}
-const pUpd=prog(VQ,F_UPD),pShow=prog(VQ,F_SHOW),pCopy=prog(VQ,F_COPY),
-      pBlur1=prog(VQ,F_BLUR1),pComp=prog(VQ,F_COMP);
+let pUpd,pShow,pCopy,pBlur1,pComp;
+function mkProgs(){
+  pUpd=prog(VQ,F_UPD);pShow=prog(VQ,F_SHOW);pCopy=prog(VQ,F_COPY);
+  pBlur1=prog(VQ,F_BLUR1);pComp=prog(VQ,F_COMP);
+}
+mkProgs();
 
 // ---- resources ----
 let state=[],fboState=[],si=0,kern=null,nTaps=0,grad=null;
@@ -359,6 +363,15 @@ function resize(){
   mkScreen();
 }
 addEventListener("resize",resize);
+// The graphics chip may drop everything at any time (sleep, a driver update). The rule lives on the CPU:
+// build all of it again and seed the dish afresh.
+let glLost=false;
+cv.addEventListener("webglcontextlost",e=>{e.preventDefault();glLost=true;});
+cv.addEventListener("webglcontextrestored",()=>{
+  state=[];fboState=[];kern=grad=scene=fboScene=null;b4=[];b8=[];fboB4=[];fboB8=[];fw=fh=0;
+  gl.getExtension("EXT_color_buffer_float");gl.getExtension("OES_texture_float_linear");
+  mkProgs();resize();buildGrad();buildKernel();glLost=false;
+});
 
 // ---- palettes: multi-stop gradient textures ----
 const pals=[
@@ -546,6 +559,7 @@ function audioToggle(){
 const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,fr=0;
 function frame(t){
   requestAnimationFrame(frame);
+  if(glLost)return;
   const ft=t-last;last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
   if(!P.paused){sim();if(evo&&++evc>110){evc=0;mutate(0.07);}}
   render();

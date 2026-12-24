@@ -1233,6 +1233,10 @@ function initRenderer(){
       c2.setAttribute("aria-label",cv.getAttribute("aria-label"));cv.replaceWith(c2);cv=c2;sizeCanvas();}
   }
   if(!REN){R2D=REN=makeCanvas2D(cv);}
+  // the graphics chip may drop everything at any time (sleep, a driver update); the world itself lives on
+  // the CPU and plays on, so only the renderer is built again
+  else{cv.addEventListener("webglcontextlost",e=>e.preventDefault());
+    cv.addEventListener("webglcontextrestored",()=>{REN=makeGL(cv);REN.resize();});}
   REN.resize();
 }
 addEventListener("resize",()=>{sizeCanvas();REN.resize();});
