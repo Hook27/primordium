@@ -1867,7 +1867,10 @@ function doRandomize(){touch();genSeed(rand32());}
 function doMutate(){touch();mutate(0.25,Math.random);}
 function doEvolve(){touch();evo=!evo;rulesChanged();}
 function doPreset(p){touch();preset(p);}
-function doLoad(){const v=parseInt($("seedIn").value.trim(),36);if(!isNaN(v)){touch();genSeed(v);}}
+function doLoad(){
+  const s=$("seedIn").value.trim();if(/^custom$/i.test(s))return;   // the world's own label, not a seed
+  const v=parseInt(s,36);if(!isNaN(v)){touch();genSeed(v);}
+}
 function cyclePal(){pal=(pal+1)%pals.length;buildColors();buildMx(mxK,mxHue);buildFood();lifeKey=lifeListKey="";}
 $("bRand").onclick=doRandomize;
 $("bReset").onclick=respawn;

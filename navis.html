@@ -1566,7 +1566,10 @@ function doMutate(){live();mutate(0.25,Math.random);}
 function doEvolve(){live();S.evo=!S.evo;rulesChanged();}
 function doPreset(p){live();preset(p);}
 function doRespawn(){live();spawnPositions();clearTrails();}
-function doLoad(){const v=parseInt($("seedIn").value.trim(),36);if(!isNaN(v)){live();genSeed(v);}}
+function doLoad(){
+  const s=$("seedIn").value.trim();if(/^custom$/i.test(s))return;   // the world's own label, not a seed
+  const v=parseInt(s,36);if(!isNaN(v)){live();genSeed(v);}
+}
 addEventListener("keydown",e=>{
   shift=e.shiftKey;
   const tg=e.target,k=e.key;

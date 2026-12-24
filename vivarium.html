@@ -1212,7 +1212,9 @@ $("bScan").onclick=()=>rescan((Math.random()*4294967296)>>>0);
 $("bMut").onclick=()=>{sim.mutate(0.22);rescan(null,true);toast("genoom gemuteerd");};
 $("bCatch").onclick=capture;
 $("bLoad").onclick=()=>{
-  const v=parseInt($("seedIn").value.trim(),36);
+  const s=$("seedIn").value.trim();
+  if(/^gemuteerd$/i.test(s))return;                  // het eigen opschrift van de bak, geen code
+  const v=parseInt(s,36);
   if(!isNaN(v))rescan(v>>>0);else toast("ongeldige code");
 };
 $("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("bLoad").click();});
