@@ -216,7 +216,9 @@ Every world except Vivarium carries the same kit:
   order (`?2d` forces it). *Auto quality* watches the frame rate against the processor's own work per
   frame: when frames come too slowly while the processor has time to spare, the deep is drawn with fewer
   pixels (in steps down to about half the resolution, the overlay staying sharp) and with more again after
-  6 s of easy frames, waiting a minute after a step up that did not hold; when the processor is the
+  6 s of easy frames, waiting a minute after a step up that did not hold. A step down that does not make
+  frames come clearly faster is taken back and not tried again for five minutes: then something else sets
+  the pace, such as a browser that saves the battery at 30 frames a second. When the processor is the
   bottleneck it says once that fewer particles will help. Save PNG always renders at full resolution.
 - **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free.
 

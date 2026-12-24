@@ -264,8 +264,8 @@
     <li><b>Marine snow</b> &mdash; faint motes that take no part in the physics; they are there so you
       feel the parallax when the camera moves through empty water.</li>
     <li><b>Auto quality</b> &mdash; when the graphics chip cannot keep up, the deep is drawn with fewer
-      pixels (down to about half the resolution) and with more again once it can; the panel's
-      <b>Auto quality</b> switch turns it off. When the processor is what cannot keep up, fewer particles
+      pixels (down to about half the resolution, and only as long as that helps) and with more again once
+      it can; the panel's <b>Auto quality</b> switch turns it off. When the processor is what cannot keep up, fewer particles
       help instead. Save PNG is always full resolution.</li>
   </ul>
   <h3>Make it yours</h3>
@@ -929,9 +929,12 @@ const ov=$("ov"),octx=ov.getContext("2d");
 // When frames come too slowly while the processor still has time to spare, it is the drawing that cannot
 // keep up: then the deep is drawn with fewer pixels (the browser scales the picture up), in steps down to
 // about half the resolution, and with more again once frames come easily. When the processor is the one
-// that cannot keep up, fewer pixels would not help: that is said once. The overlay stays sharp.
+// that cannot keep up, fewer pixels would not help: that is said once. A step down that does not make
+// frames come clearly faster is taken back at once, and not tried again for five minutes: then it is not
+// the drawing either, but for instance a browser that holds itself to 30 a second to spare the battery.
+// The overlay stays sharp.
 const QL=[1,0.8,0.65,0.5,0.4];
-const qual={auto:true,level:0,ft:0,cpu:0,frames:0,good:0,skip:0,upAt:-1e9,block:0,said:false};
+const qual={auto:true,level:0,ft:0,cpu:0,frames:0,good:0,skip:0,upAt:-1e9,block:0,said:false,from:-1,f0:0,hold:0};
 let BDPR=1;
 const effDPR=l=>Math.max(Math.min(0.6,BDPR),BDPR*QL[l]);   // never coarser than 0.6 pixels per css pixel
 function sizeCanvas(){
@@ -952,9 +955,14 @@ function qualityTick(t,ft,cpu){
   qual.ft+=ft;qual.cpu+=cpu;qual.frames++;
   if(qual.ft<1500)return;
   const f=1000*qual.frames/qual.ft,share=qual.cpu/qual.ft;qual.ft=qual.cpu=qual.frames=0;
+  if(qual.from>=0){   // the first verdict after a step down
+    const l=qual.from;qual.from=-1;
+    if(f<1.12*qual.f0){qual.hold=t+300000;setQuality(l);return;}
+  }
   if(f<48){
     qual.good=0;
-    if(share<0.6){if(qualDown()&&t-qual.upAt<5000)qual.block=t+60000;}   // straight back down after a step up: wait a minute before trying again
+    if(share<0.6){const l=qual.level;if(t>qual.hold&&qualDown()){qual.from=l;qual.f0=f;
+      if(t-qual.upAt<5000)qual.block=t+60000;}}   // straight back down after a step up: wait a minute before trying again
     else if(mode==="live"&&!qual.said){qual.said=true;
       msg("This device is working hard to keep up with "+n+" particles. Fewer particles (the slider) make it smoother.");}
   }else if(f>57){
@@ -962,7 +970,7 @@ function qualityTick(t,ft,cpu){
   }else qual.good=0;
 }
 function setAutoQual(v){
-  qual.auto=v;qual.good=0;qual.block=0;const b=$("bQual");b.classList.toggle("act",v);b.setAttribute("aria-pressed",v?"true":"false");
+  qual.auto=v;qual.good=qual.block=qual.hold=0;qual.from=-1;const b=$("bQual");b.classList.toggle("act",v);b.setAttribute("aria-pressed",v?"true":"false");
   if(!v)setQuality(0);
   msg(v?"Auto quality: fewer pixels whenever the drawing cannot keep up.":"Full resolution, always.");
 }
@@ -1252,7 +1260,7 @@ function initRenderer(){
     cv.addEventListener("webglcontextrestored",()=>{REN=makeGL(cv);REN.resize();});}
   REN.resize();
 }
-addEventListener("resize",()=>{sizeCanvas();REN.resize();});
+addEventListener("resize",()=>{sizeCanvas();REN.resize();qual.from=-1;qual.hold=0;});
 
 // ---- audio: the swarm conducts a generative ambient piece ----
 let actx=null,master,dFilt,dGain,send,notes=[],eSm=0,ePk=1,audioOn=0,lastNote=0,noteGap=1;
