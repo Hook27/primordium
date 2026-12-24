@@ -167,7 +167,9 @@ another species, hollow shells, coiling chains and tumbling spirals. Like Navis,
 Every world except Vivarium carries the same kit:
 
 - **Sliders** for live tuning, with sensible **presets**
-- A 32-bit **seed** to save, share and reproduce a creature / map / flock
+- A 32-bit **seed** to save, share and reproduce a creature / map / flock. Where the rules also depend on
+  the number of species, that comes along: `1f8bzg0-4` sets four species first. A seed without it keeps
+  the number you have.
 - Five **colour palettes**
 - **Generative audio** — the simulation conducts an ambient pentatonic piece, driven by its own activity
 - **Save PNG** of the artwork

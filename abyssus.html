@@ -151,7 +151,7 @@
     <button id="bDef" title="Resets every slider, the lens included, to its starting value.">&#8634; Defaults</button>
     <button id="bSnap" style="grid-column:1/3" title="Saves the current view as a PNG, just the artwork (key S).">&#128247; Save PNG</button>
   </div>
-  <div class="seed">seed <input id="seedIn" spellcheck="false" autocomplete="off" title="Copy a seed to keep the rules, or paste one (Primordium and Navis seeds work too) and press Load"><button id="bSeed">Load</button></div>
+  <div class="seed">seed <input id="seedIn" spellcheck="false" autocomplete="off" title="Copy a seed to keep the rules, or paste one (Primordium and Navis seeds work too) and press Load. The number after the dash is the number of species."><button id="bSeed">Load</button></div>
   <div class="lbl" style="margin-top:9px">voyage</div>
   <div class="btns">
     <button id="bFol" style="grid-column:1/3" title="Follow the largest form near the centre of the view, or let go of the one you follow (key F). You can also click a form.">&#9678; Follow</button>
@@ -1572,7 +1572,7 @@ function travel(){
     while(Math.hypot(wr(x-bx),wr(y-by),wr(z-bz))<R&&++tr<20);
     X[i]=x;Y[i]=y;Z[i]=z;VX[i]=VY[i]=VZ[i]=0;T[i]=(rnd()*k)|0;AFF[id]=0;}
   gridOK=false;buildColors();rulesChanged();buildMx();buildFood();
-  const w=seed.toString(36);
+  const w=code(seed);
   if(LIFE&&LIFE.end===null)lifeEv("voyage","travelled to world "+w+" · "+g+" guest species among "+k);
   msg("Arrived in world "+w+". The form keeps its own rules.");
 }
@@ -1809,7 +1809,7 @@ function syncUI(){
   const K=P.k+r.gk;if(K!==mxK||r.hue!==mxHue)buildMx(K,r.hue);
   for(const key of ["rN","force","fhl","beta","dt"]){const s=rngs[key];s.inp.value=r[key];s.val.textContent=s.d.f(r[key]);}
   paintMx(r.m);
-  if(document.activeElement!==$("seedIn"))$("seedIn").value=r.custom?"custom":r.seed.toString(36);
+  if(document.activeElement!==$("seedIn"))$("seedIn").value=r.custom?"custom":code(r.seed);
   $("bEvo").classList.toggle("act",!!r.evo);
   uiRules=r;
 }
@@ -1869,8 +1869,13 @@ function doEvolve(){touch();evo=!evo;rulesChanged();}
 function doPreset(p){touch();preset(p);}
 function doLoad(){
   const s=$("seedIn").value.trim();if(/^custom$/i.test(s))return;   // the world's own label, not a seed
-  const v=parseInt(s,36);if(!isNaN(v)){touch();genSeed(v);}
+  const m=/^(.*\w)-(\d+)$/.exec(s),v=parseInt(m?m[1]:s,36),d=rngs.k.d,k=m?+m[2]:0;   // 1f8bzg0-4: a seed and its number of species
+  if(isNaN(v))return;
+  if(k>=d.mn&&k<=d.mx&&k!==P.k){seed=v>>>0;applySlider(d,k);}   // onK builds a new world from the seed
+  else{touch();genSeed(v);}
 }
+// a seed as it is shown everywhere: the world's own rules depend on its number of species too
+const code=s=>s.toString(36)+"-"+P.k;
 function cyclePal(){pal=(pal+1)%pals.length;buildColors();buildMx(mxK,mxHue);buildFood();lifeKey=lifeListKey="";}
 $("bRand").onclick=doRandomize;
 $("bReset").onclick=respawn;

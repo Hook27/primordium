@@ -161,7 +161,7 @@
     <button id="bSnap" style="grid-column:1/3" title="Saves the current frame as a PNG, just the artwork (key S).">&#128247; Save PNG</button>
   </div>
   <div class="seed"><label for="seedIn">seed</label><input id="seedIn" spellcheck="false" autocomplete="off"
-    title="Copy a seed to keep the rules, or paste one (Primordium seeds work too) and press Load"><button id="bSeed">Load</button></div>
+    title="Copy a seed to keep the rules, or paste one (Primordium seeds work too) and press Load. The number after the dash is the number of species."><button id="bSeed">Load</button></div>
   <div class="lbl kl">keys &middot; space r m e p a n s h i</div>
   <div class="lbl">voyage</div>
   <div class="btns" style="margin-top:5px">
@@ -1304,7 +1304,7 @@ function syncUI(){
   const g=src||{m:mat,rN:P.rN,force:P.force,fhl:P.fhl,beta:P.beta,dt:P.dt,evo:S.evo,seed:S.seed,custom:S.custom};
   for(const key of ["rN","force","fhl","beta","dt"]){const r=rngs[key];r.inp.value=g[key];r.val.textContent=r.d.f(g[key]);}
   paintMx(g.m);
-  if(document.activeElement!==$("seedIn"))$("seedIn").value=g.custom?"custom":g.seed.toString(36);
+  if(document.activeElement!==$("seedIn"))$("seedIn").value=g.custom?"custom":code(g.seed);
   const b=$("bEvo");b.classList.toggle("on",!!g.evo);b.setAttribute("aria-pressed",g.evo?"true":"false");
 }
 
@@ -1443,7 +1443,7 @@ function travel(){
     do{x=S.camX+(rnd()-.5)*S.Lx;y=S.camY+(rnd()-.5)*S.Ly;}while(Math.hypot(wd(x-bx,S.Lx),wd(y-by,S.Ly))<R&&++tr<20);
     S.x[i]=x;S.y[i]=y;S.vx[i]=0;S.vy[i]=0;S.typ[i]=(rnd()*k)|0;S.aff[i]=0;}
   prevOK=false;ghost=null;clearTrails();setRM();buildColors();buildMx();buildFood();
-  const w=S.seed.toString(36);
+  const w=code(S.seed);
   if(LIFE&&LIFE.end===null)lifeEv("voyage","travelled to world "+w+" · "+gk+" guest species among "+k+(lawsOn?" · other laws":""));
   msg("Arrived in world "+w+(lawsOn?", under other laws of nature":"")+". The form keeps its own.");
 }
@@ -1568,8 +1568,13 @@ function doPreset(p){live();preset(p);}
 function doRespawn(){live();spawnPositions();clearTrails();}
 function doLoad(){
   const s=$("seedIn").value.trim();if(/^custom$/i.test(s))return;   // the world's own label, not a seed
-  const v=parseInt(s,36);if(!isNaN(v)){live();genSeed(v);}
+  const m=/^(.*\w)-(\d+)$/.exec(s),v=parseInt(m?m[1]:s,36),d=rngs.k.d,k=m?+m[2]:0;   // 1f8bzg0-4: a seed and its number of species
+  if(isNaN(v))return;
+  if(k>=d.mn&&k<=d.mx&&k!==P.k){S.seed=v>>>0;applySlider(d,k);}   // onK builds a new world from the seed
+  else{live();genSeed(v);}
 }
+// a seed as it is shown everywhere: the world's own rules depend on its number of species too
+const code=s=>s.toString(36)+"-"+P.k;
 addEventListener("keydown",e=>{
   shift=e.shiftKey;
   const tg=e.target,k=e.key;
@@ -1610,7 +1615,7 @@ addEventListener("blur",()=>{held.clear();shift=false;});
 function cyclePal(){pal=(pal+1)%pals.length;buildColors();buildMx();buildFood();}
 const fileTime=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString();   // local time
 function snap(){const a=document.createElement("a"),t=fileTime().slice(0,19).replace(/[-:]/g,"").replace("T","-");
-  a.download="navis_"+(S.custom?"custom":S.seed.toString(36))+"_"+t+".png";a.href=cv.toDataURL("image/png");a.click();}
+  a.download="navis_"+(S.custom?"custom":code(S.seed))+"_"+t+".png";a.href=cv.toDataURL("image/png");a.click();}
 // The panel slides away after 15 s without use, as in Primordium; only a mouse resting on it keeps
 // it. Focus inside it moves to the menu button, so the keyboard can bring it straight back.
 const ui=$("ui");let hideT;
@@ -1915,14 +1920,14 @@ function drawPortrait(A){
   g.strokeStyle="rgba(90,230,210,.22)";g.lineWidth=1;g.beginPath();g.moveTo(fx,952.5);g.lineTo(PW-40,952.5);g.stroke();
   ptxt(g,"NAVIS · particle life voyage",fx,978,13,"#39e0c8",{b:true,ls:1});
   const gk=A.hue.length-P.k;
-  ptxt(g,(A.custom?"custom rules":"seed "+A.seed.toString(36))+" · "+(gk?P.k+" local + "+gk+" guest species":P.k+" species")+" · "+
+  ptxt(g,(A.custom?"custom rules":"seed "+code(A.seed))+" · "+(gk?P.k+" local + "+gk+" guest species":P.k+" species")+" · "+
     fileTime().slice(0,16).replace("T"," "),PW-40,978,13,"#a5bbb5",{r:true});
   return c;
 }
 function portrait(){
   const A=lifeAt(),c=A&&A.nS?drawPortrait(A):null;
   if(!c){msg("No life to portray yet: follow a form first.");return;}
-  const name="navis_life_"+(A.custom?"custom":A.seed.toString(36))+"_"+fileTime().slice(0,19).replace(/[-:]/g,"").replace("T","-")+".png";
+  const name="navis_life_"+(A.custom?"custom":code(A.seed))+"_"+fileTime().slice(0,19).replace(/[-:]/g,"").replace("T","-")+".png";
   c.toBlob(b=>{if(!b)return;const a=document.createElement("a"),u=URL.createObjectURL(b);
     a.download=name;a.href=u;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);
     msg("Portrait of this life saved.");},"image/png");

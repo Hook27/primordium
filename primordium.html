@@ -106,7 +106,7 @@
     <button id="bDef" title="Reset all eight sliders back to their default starting values.">&#8634; Defaults</button>
     <button id="bSnap" style="grid-column:1/3" title="Save the current frame as a PNG image (just the artwork, no panel). Key S.">&#128247; Save PNG</button>
   </div>
-  <div class="seed">seed <input id="seedIn" spellcheck="false" title="copy or type a seed, then Load"><button id="bSeed">Load</button></div>
+  <div class="seed">seed <input id="seedIn" spellcheck="false" title="copy or type a seed, then Load; the number after the dash is the number of species"><button id="bSeed">Load</button></div>
   <div class="lbl" style="margin-top:9px">keys &middot; space r m e p a n h</div>
   <div class="lbl">interaction matrix &middot; drag cells &updownarrow;</div>
   <div id="mx"></div>
@@ -191,7 +191,7 @@ function buildColors(){cols_=[];for(let i=0;i<P.k;i++)cols_.push(pals[pal](i,P.k
 let seed=0;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
   t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-function showSeed(){$("seedIn").value=seed.toString(36);}
+function showSeed(){$("seedIn").value=seed.toString(36)+"-"+P.k;}   // the rules depend on the number of species too
 function showCustom(){$("seedIn").value="custom";}   // these rules no longer come from the seed
 function genSeed(s){seed=s>>>0;const r=mulberry32(seed||1);
   for(let i=0;i<P.k;i++)for(let j=0;j<P.k;j++)mat[i*P.k+j]=r()*2-1;buildMx();showSeed();}
@@ -420,7 +420,10 @@ function snap(){const a=document.createElement("a"),
   a.download="primordium_"+($("seedIn").value||"shot")+"_"+t+".png";a.href=cv.toDataURL("image/png");a.click();}
 $("bSnap").onclick=snap;
 $("bSeed").onclick=()=>{const s=$("seedIn").value.trim();if(/^(custom)$/i.test(s))return;   // the world's own label, not a seed
-  const v=parseInt(s,36);if(!isNaN(v))genSeed(v);};
+  const m=/^(.*\w)-(\d+)$/.exec(s),v=parseInt(m?m[1]:s,36),d=rngs.k.d,k=m?+m[2]:0;   // 1f8bzg0-4: a seed and its number of species
+  if(isNaN(v))return;
+  if(k>=d.mn&&k<=d.mx&&k!==P.k){seed=v>>>0;applySlider(d,k);}   // onK rolls the rules from the seed
+  else genSeed(v);};
 $("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("bSeed").click();});
 addEventListener("keydown",e=>{
   if(e.target.tagName==="INPUT"&&e.target.type!=="range")return;
