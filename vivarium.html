@@ -303,7 +303,8 @@
   <h3>Toetsen</h3>
   <p><code>r</code> nieuwe seed &middot; <code>m</code> muteren &middot; <code>c</code> vangen &middot;
   <code>l</code> kweeklab &middot; <code>b</code> bestiarium &middot; <code>i</code> deze uitleg
-  &middot; <code>esc</code> terug naar de safari. Sleep over de bak om de zwerm op te schrikken.</p>
+  &middot; <code>esc</code> terug naar de safari. Ligt het oordeel vast, sleep dan over de bak om de
+  zwerm op te schrikken.</p>
 
   <p class="cr">Eén zelfstandig HTML-bestand &middot; geen libraries, geen netwerk, geen bestanden.
   Vangsten staan in de opslag van je eigen browser. Gebouwd met Claude.</p>
@@ -401,7 +402,7 @@ class Sim{
       const c=cy*cols+cx;nxt[i]=head[c];head[c]=i;
     }
   }
-  step(){
+  step(st){   // st: roeren met de muis; alleen de safaribak krijgt het mee, en pas na het oordeel
     const {n,x,y,vx,vy,typ,nxt,head,cols,rows,mat,k,W,H}=this;
     const rM=this.rMax,r2=rM*rM,cw=W/cols,ch=H/rows;
     // dt/fhl ligt vast op 0,5; sqrt is door IEEE754 exact voorgeschreven en Math.pow
@@ -439,9 +440,9 @@ class Sim{
         }
       }
       let nvx=vx[i]*ff+fx*fpf*dt,nvy=vy[i]*ff+fy*fpf*dt;
-      if(stir.on){
-        const dx=xi-stir.x,dy=yi-stir.y,md=Math.sqrt(dx*dx+dy*dy);
-        if(md<stir.r&&md>0){const pp=(1-md/stir.r)*stir.s/md;nvx+=dx*pp;nvy+=dy*pp;}
+      if(st&&st.on){
+        const dx=xi-st.x,dy=yi-st.y,md=Math.sqrt(dx*dx+dy*dy);
+        if(md<st.r&&md>0){const pp=(1-md/st.r)*st.s/md;nvx+=dx*pp;nvy+=dy*pp;}
       }
       vx[i]=nvx;vy[i]=nvy;
     }
@@ -744,7 +745,7 @@ function scanTick(){
     if(S.f>=WARM){S.phase="measure";S.f=0;S.snaps=[];sim.track();}
     return;
   }
-  if(S.phase==="idle"){sim.step();return;}   // oordeel staat vast; de bak leeft door
+  if(S.phase==="idle"){sim.step(stir);return;}   // oordeel staat vast; de bak leeft door en je mag roeren
   // Zelfde volgorde als de offline steekproef: eerst meten, dan stappen. Eén stap
   // verschil kan bij grensgevallen een ander archetype opleveren.
   if(S.f%EVERY===0){
