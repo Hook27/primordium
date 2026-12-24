@@ -164,8 +164,9 @@
   /* ---- toast ---- */
   #toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(14px);
     z-index:10;padding:9px 16px;border-radius:10px;background:rgba(9,13,21,.94);
-    border:1px solid var(--line);font-size:11px;letter-spacing:.5px;opacity:0;
-    transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap}
+    border:1px solid var(--line);font-size:11px;letter-spacing:.5px;line-height:1.6;opacity:0;
+    transition:opacity .3s,transform .3s;pointer-events:none;
+    width:max-content;max-width:calc(100% - 24px);text-align:center}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   #toast b{color:var(--g)}
 
@@ -836,9 +837,12 @@ const store={
 };
 let dex=[];
 try{dex=JSON.parse(store.get(DEXKEY,"[]"));}catch(e){dex=[];}
+// Geeft terug of het lukte: wie zelf ook iets te melden heeft, neemt de waarschuwing daarin op.
 function saveDex(){
-  if(!store.set(DEXKEY,JSON.stringify(dex)))toast("opslag niet beschikbaar — alleen deze sessie");
+  const ok=store.set(DEXKEY,JSON.stringify(dex));
+  if(!ok)toast("opslag vol of niet beschikbaar — alleen deze sessie");
   refreshRank();
+  return ok;
 }
 function refreshRank(){
   $("rCount").textContent=dex.length;
@@ -868,13 +872,15 @@ function capture(){
        stab:+S.m.stability.toFixed(2)},
     img:thumb(),ts:Date.now()
   });
-  if(dex.length>120)dex.length=120;
-  saveDex();
-  const r=rarity(a);
-  toast("gevangen: <b>"+dex[0].name+"</b> · "+r.t);
+  const weg=dex.length>120?dex.pop():null;
+  const regels=["gevangen: <b>"+dex[0].name+"</b> · "+rarity(a).t];
+  if(weg)regels.push("bestiarium vol (120) · oudste vangst <b>"+weg.name+"</b> vervallen");
+  if(!saveDex())regels.push("opslaan mislukt · deze vangst blijft alleen deze sessie");
   $("bCatch").disabled=true;
   $("bCatch").innerHTML="&#10003; al in bestiarium";
-  checkContract(true);
+  const klaar=checkContract(true);
+  if(klaar)regels.push("contract voltooid · <b>"+klaar+"</b>");
+  toast(regels.join("<br>"),1000+1600*regels.length);   // één melding, zodat niets een ander overschrijft
 }
 function renderChips(){
   const box=$("chips");box.innerHTML="";
@@ -957,9 +963,10 @@ function checkContract(onCapture){
   $("ctrP").textContent=ok?"status: VOLDAAN — vang het specimen":"status: nog niet voldaan";
   $("ctrP").style.color=ok?"var(--g)":"";
   if(ok&&onCapture){
+    const t=contract.t;
     contractsDone++;store.set("vivarium.ctr",contractsDone);
-    toast("contract voltooid · <b>"+contract.t+"</b>");
     refreshRank();newContract();
+    return t;
   }
 }
 /* ============================================================
@@ -1166,9 +1173,9 @@ function labOpen(){
    7. UI-BEDRADING
    ============================================================ */
 let toastT;
-function toast(html){
+function toast(html,ms){
   const t=$("toast");t.innerHTML=html;t.classList.add("show");
-  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2600);
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),ms||2600);
 }
 function showTab(which){
   $("dex").classList.toggle("show",which==="dex");
