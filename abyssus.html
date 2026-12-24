@@ -1933,6 +1933,10 @@ let hideT;function armHide(){clearTimeout(hideT);hideT=setTimeout(hideUI,15000);
 ["pointermove","pointerdown","input"].forEach(e=>$("ui").addEventListener(e,armHide));armHide();
 $("x").onclick=hideUI;
 $("tog").onclick=()=>{$("ui").classList.remove("hide");$("tog").style.display="none";armHide();};
+// A button clicked with the mouse lets go of the focus, so space keeps meaning pause and not
+// "press that button again". Keyboard presses (detail 0) keep it, for keyboard users.
+addEventListener("click",e=>{const b=e.target.closest("button");
+  if(b&&e.detail>0)b.blur();});
 
 // ---- boot ----
 if(COARSE)$("hint").innerHTML="drag to orbit &middot; tap a form to follow it &middot; drag it to tow &middot; pinch to dive &middot; rewind on the timeline";
