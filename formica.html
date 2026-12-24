@@ -324,11 +324,11 @@ function step(){
   }
   carryN=carry;agit=n?carry/n:0;
 }
-function blurDecay(f){
+function blurDecay(f){   // walls all around: at the edge a cell counts itself, or scent would leak to the far side
   const dec=P.decay,dif=P.diffuse,od=1-dif,T=0.3333333;
   for(let y=0;y<fh;y++){const row=y*fw;
-    for(let x=0;x<fw;x++){const l=x===0?fw-1:x-1,r=x===fw-1?0:x+1;tmp[row+x]=(f[row+l]+f[row+x]+f[row+r])*T;}}
-  for(let y=0;y<fh;y++){const up=(y===0?fh-1:y-1)*fw,dn=(y===fh-1?0:y+1)*fw,row=y*fw;
+    for(let x=0;x<fw;x++){const l=x===0?0:x-1,r=x===fw-1?x:x+1;tmp[row+x]=(f[row+l]+f[row+x]+f[row+r])*T;}}
+  for(let y=0;y<fh;y++){const up=(y===0?0:y-1)*fw,dn=(y===fh-1?y:y+1)*fw,row=y*fw;
     for(let x=0;x<fw;x++){const bv=(tmp[up+x]+tmp[row+x]+tmp[dn+x])*T;f[row+x]=(f[row+x]*od+bv*dif)*dec;}}
 }
 function diffuse(){blurDecay(homeF);blurDecay(foodF);}
