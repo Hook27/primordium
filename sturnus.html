@@ -55,6 +55,8 @@
   #hud{position:fixed;right:13px;bottom:11px;font-size:11px;opacity:.45;text-align:right;pointer-events:none}
   #hint{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);font-size:12.5px;
     color:var(--g);opacity:.92;pointer-events:none;transition:opacity 1.4s;text-shadow:0 0 14px #000}
+  @media (max-width:760px){#hint{z-index:5;width:max-content;max-width:calc(100% - 24px);text-align:center;   /* over the panel */
+    background:rgba(16,11,24,.92);border-radius:9px;padding:6px 11px}}
   #about{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;
     padding:18px;background:rgba(4,2,8,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   #about.show{display:flex}
@@ -431,11 +433,13 @@ function frame(t){
 }
 
 // ---- controls wiring ----
+// the hint line: shown again whenever it has something new to say, then it fades
+let hintT;function hint(s){const h=$("hint");if(s)h.textContent=s;h.style.opacity="";clearTimeout(hintT);hintT=setTimeout(()=>h.style.opacity=0,6000);}
 $("bRand").onclick=()=>randomize();
 $("bReset").onclick=()=>spawn();
 $("bPause").onclick=function(){P.paused^=1;this.innerHTML=P.paused?"&#9654; Play":"&#10073;&#10073; Pause";};
 $("bMouse").onclick=function(){mouse.mode*=-1;this.innerHTML=mouse.mode<0?"&#129413; Hawk":"&#10024; Lure";
-  $("hint").textContent=mouse.mode<0?"drag across the sky to send in the hawk":"drag to lure the flock together";};
+  hint(mouse.mode<0?"drag across the sky to send in the hawk":"drag to lure the flock together");};
 document.querySelectorAll(".pre button").forEach(b=>b.onclick=()=>preset(b.dataset.p));
 $("bMut").onclick=()=>startle();
 $("bEvo").onclick=function(){falcon.on^=1;this.classList.toggle("act",!!falcon.on);
@@ -476,7 +480,7 @@ addEventListener("pointercancel",()=>{mouse.down=false;});
 
 // ---- boot ----
 resize();
-setTimeout(()=>$("hint").style.opacity=0,6000);
+hint();
 requestAnimationFrame(frame);
 </script>
 </body>
