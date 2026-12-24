@@ -360,7 +360,7 @@ function resize(){
   const sc=Math.min(1,420/Math.max(fw,fh));
   fw=Math.max(96,Math.round(fw*sc));fh=Math.max(72,Math.round(fh*sc));
   if(fw!==ow||fh!==oh)mkState(ow,oh);
-  mkScreen();
+  mkScreen();dirty=true;
 }
 addEventListener("resize",resize);
 // The graphics chip may drop everything at any time (sleep, a driver update). The rule lives on the CPU:
@@ -555,16 +555,20 @@ function audioToggle(){
   const b=$("bAud");b.classList.toggle("act",!!audioOn);b.innerHTML=audioOn?"&#128266; Audio":"&#128263; Audio";
 }
 
-// ---- loop ----
-const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,fr=0;
+// ---- loop: 60 steps a second, whatever the display's rate ----
+const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,sn=0,dirty=true;
+// Is a step due? As in Abyssus, the +0.3 keeps frames that come slightly unevenly at one step each. A GPU
+// that is late is never asked to catch up: the rest is dropped.
+let acc=0;
+function due(ft){acc+=ft*0.06;if(acc+0.3<1)return 0;acc=acc>=1.7?0:acc-1;return 1;}
 function frame(t){
   requestAnimationFrame(frame);
   if(glLost)return;
-  const ft=t-last;last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
-  if(!P.paused){sim();if(evo&&++evc>110){evc=0;mutate(0.07);}}
-  render();
-  fr++;
-  if(fr%30===0&&!P.paused){
+  const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
+  const s=due(ft);if(!s&&!dirty)return;   // nothing new to draw
+  if(s&&!P.paused){sim();if(evo&&++evc>110){evc=0;mutate(0.07);}}
+  render();dirty=false;
+  if(s&&!P.paused&&++sn%30===0){
     const {mass,mean,act}=lifeSigns();
     if(mass<2||mean>0.985)spawn();       // extinct (one Orbium alone weighs about 74) or saturated: reseed the dish
     eSm+=(act-eSm)*0.3;ePk=Math.max(ePk*0.99,eSm,1e-6);

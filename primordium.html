@@ -155,7 +155,7 @@
 const $=id=>document.getElementById(id);
 const cv=$("c"),ctx=cv.getContext("2d",{alpha:false});
 let W,H;
-function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight;setR();}
+function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight;setR();dirty=true;}
 addEventListener("resize",resize);
 
 // ---- state ----
@@ -330,9 +330,9 @@ function step(){
 }
 
 // ---- render ----
-function draw(){
+function draw(s){   // s: the number of steps since the last picture, for the trails to fade by
   ctx.globalCompositeOperation="source-over";
-  ctx.fillStyle="rgba(5,6,10,"+P.fade+")";
+  ctx.fillStyle="rgba(5,6,10,"+(1-Math.pow(1-P.fade,s))+")";
   ctx.fillRect(0,0,W,H);
   ctx.globalCompositeOperation="lighter";
   const rad=2.5,TAU=6.2832;
@@ -342,7 +342,7 @@ function draw(){
     ctx.fill();
   }
   const tc=mouse.mode>0?"255,150,90":"120,230,255";   // push = warm, pull = cool
-  for(let i=trail.length-1;i>=0;i--){const p=trail[i];p.l-=0.009;
+  for(let i=trail.length-1;i>=0;i--){const p=trail[i];p.l-=0.009*s;
     if(p.l<=0){trail.splice(i,1);continue;}
     ctx.fillStyle="rgba("+tc+","+(p.l*0.4).toFixed(3)+")";
     ctx.beginPath();ctx.arc(p.x,p.y,4+11*p.l,0,TAU);ctx.fill();
@@ -385,13 +385,27 @@ function audioToggle(){
   const b=$("bAud");b.classList.toggle("act",!!audioOn);b.innerHTML=audioOn?"&#128266; Audio":"&#128263; Audio";
 }
 
-// ---- loop ----
-const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0;
+// ---- loop: 60 steps a second, whatever the display's rate ----
+const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,dirty=true;
+// How many steps are due, as in Abyssus. The +0.3 keeps frames that come slightly unevenly at one step each.
+// A slow device catches up at most one step, and only if two steps and the drawing fit well within the
+// time this display gives a frame (gap); every now and then it tries without, in case that has changed.
+let acc=0,gap=0,prev=0,twos=0,stepMs=0,drawMs=0;
+function due(ft){
+  if(prev<2)gap=!gap||ft<gap?ft:gap+(ft-gap)*0.1;
+  acc+=ft*0.06;let s=Math.floor(acc+0.3);
+  if(s>1)s=2*stepMs+drawMs<0.7*gap&&++twos%100?2:1;
+  acc-=s;if(acc>2||acc<-0.5)acc=0;
+  return prev=s;
+}
 function frame(t){
   requestAnimationFrame(frame);
-  const ft=t-last;last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
-  if(!P.paused){step();if(evo&&++evc>80){evc=0;mutate(0.07);}}
-  draw();
+  const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
+  const s=due(ft);if(!s&&!dirty)return;   // nothing new: drawing again would only fade the trails faster
+  const c0=performance.now();
+  if(!P.paused)for(let i=0;i<s;i++){step();if(evo&&++evc>80){evc=0;mutate(0.07);}}
+  const c1=performance.now();
+  draw(s||1);dirty=false;
   if(audioOn&&actx){
     let s=0;for(let i=0;i<n;i++)s+=vx[i]*vx[i]+vy[i]*vy[i];
     eSm+=((n?s/n:0)-eSm)*0.1;ePk=Math.max(ePk*0.995,eSm,1e-6);
@@ -401,6 +415,7 @@ function frame(t){
     if(!P.paused&&now-lastNote>noteGap){lastNote=now;note(L,now);noteGap=(2.3-1.8*L)*(0.6+0.8*Math.random());}
   }
   hud.textContent=(fps|0)+" fps · "+n+" particles · "+P.k+" species";
+  if(s&&!P.paused)stepMs+=((c1-c0)/s-stepMs)*0.1;drawMs+=(performance.now()-c1-drawMs)*0.1;
 }
 
 // ---- controls wiring ----

@@ -178,6 +178,9 @@ Every world except Vivarium carries the same kit:
 
 ## Tech notes
 
+- **Tempo** — every world takes 60 steps a second, whatever the display's refresh rate, and is drawn after
+  a step (Navis also in between). A slow device catches up at most one step per frame, and only with time
+  to spare; Primordium II and Lenia never do.
 - **Primordium** — O(n) particle simulation on a spatial hash, asymmetric force matrix.
 - **Primordium II** — the same force law in its continuum limit, entirely on the GPU (WebGL2): each species deposits a density field, the fields are blurred to the interaction radius, and every particle surfs their gradients in a fragment shader. Rendered with HDR trails and a two-level bloom pyramid. Scales to hundreds of thousands of particles.
 - **Lenia** — Bert Chan's continuous cellular automaton on the GPU: a polar-sampled ring kernel convolved in a fragment shader, a Gaussian growth function, bicubic upscaling and HDR bloom. The Orbium preset plants the authentic published creature; the dish reseeds itself after extinctions.

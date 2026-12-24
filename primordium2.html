@@ -348,7 +348,7 @@ function mkScreen(){
 function resize(){
   W=Math.max(2,Math.round(innerWidth*DPR));H=Math.max(2,Math.round(innerHeight*DPR));
   cv.width=W;cv.height=H;
-  mkFields();mkScreen();
+  mkFields();mkScreen();dirty=true;
 }
 addEventListener("resize",resize);
 // The graphics chip may drop everything at any time (sleep, a driver update). The rules live on the CPU:
@@ -605,14 +605,19 @@ function sampleEnergy(){   // read a 16x16 corner of the state texture: enough f
   return m?s/m:0;
 }
 
-// ---- loop ----
-const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,fr=0,adTries=2;
+// ---- loop: 60 steps a second, whatever the display's rate ----
+const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,fr=0,adTries=2,dirty=true;
+// Is a step due? As in Abyssus, the +0.3 keeps frames that come slightly unevenly at one step each. A GPU
+// that is late is never asked to catch up: the rest is dropped.
+let acc=0;
+function due(ft){acc+=ft*0.06;if(acc+0.3<1)return 0;acc=acc>=1.7?0:acc-1;return 1;}
 function frame(t){
   requestAnimationFrame(frame);
   if(glLost)return;
-  const ft=t-last;last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
-  if(!P.paused){sim();if(evo&&++evc>80){evc=0;mutate(0.07);}}
-  render();
+  const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
+  const s=due(ft);if(!s&&!dirty)return;   // nothing new: drawing again would only fade the trails faster
+  if(s&&!P.paused){sim();if(evo&&++evc>80){evc=0;mutate(0.07);}}
+  render();dirty=false;
   fr++;
   if(fr===240&&fps<38&&adTries>0){adTries--;fr=60;   // struggling GPU: shed particles
     applySlider(rngs.n.d,Math.max(20000,Math.round(P.n*0.55/5000)*5000));}

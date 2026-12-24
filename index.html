@@ -183,7 +183,7 @@ function setup(card){
   const cv=card.querySelector("canvas"),ctx=cv.getContext("2d"),kind=card.dataset.kind;
   const acc=getComputedStyle(card).getPropertyValue("--c").trim();
   const dpr=Math.min(2,window.devicePixelRatio||1);
-  let w=0,h=0,P=[],E={};
+  let w=0,h=0,P=[],E={},k=1;   // k: the number of steps since the last picture, for the trails to fade by
   function resize(){
     const nw=cv.clientWidth||300,nh=cv.clientHeight||158;
     if(nw===w&&nh===h)return;   // only the window changed (a phone's address bar): play on
@@ -231,7 +231,7 @@ function setup(card){
       for(let i=0;i<56;i++){const a=Math.random()*TAU;P.push({x:Math.random()*w,y:Math.random()*h,vx:Math.cos(a)*1.3,vy:Math.sin(a)*1.3});}
     }
   }
-  function fade(al){ctx.globalCompositeOperation="source-over";ctx.fillStyle="rgba(5,6,10,"+al+")";ctx.fillRect(0,0,w,h);}
+  function fade(al){ctx.globalCompositeOperation="source-over";ctx.fillStyle="rgba(5,6,10,"+(1-Math.pow(1-al,k))+")";ctx.fillRect(0,0,w,h);}
   function step(){
     if(kind==="primordium"||kind==="primordium2"||kind==="navis"){
       const R=kind==="primordium2"?44:58;
@@ -331,13 +331,34 @@ function setup(card){
     }
   }
   resize();
-  return {resize,frame(){step();draw();}};
+  return {resize,step,draw(s){k=s;draw();}};
+}
+// How many steps are due: 60 a second, whatever the display's rate, as in Abyssus. The +0.3 keeps frames
+// that come slightly unevenly at one step each. A slow device catches up at most one step, and only if two
+// steps and the drawing fit well within the time this display gives a frame (gap); every now and then it
+// tries without, in case that has changed.
+let acc=0,gap=0,prev=0,twos=0,stepMs=0,drawMs=0;
+function due(ft){
+  if(prev<2)gap=!gap||ft<gap?ft:gap+(ft-gap)*0.1;
+  acc+=ft*0.06;let s=Math.floor(acc+0.3);
+  if(s>1)s=2*stepMs+drawMs<0.7*gap&&++twos%100?2:1;
+  acc-=s;if(acc>2||acc<-0.5)acc=0;
+  return prev=s;
 }
 function boot(){
   document.querySelectorAll("a.card").forEach(c=>sims.push(setup(c)));
   addEventListener("resize",()=>sims.forEach(s=>s.resize()));
-  if(reduce){sims.forEach(s=>{for(let i=0;i<90;i++)s.frame();});return;}
-  (function loop(){sims.forEach(s=>s.frame());requestAnimationFrame(loop);})();
+  if(reduce){sims.forEach(s=>{for(let i=0;i<90;i++){s.step();s.draw(1);}});return;}
+  let last=performance.now();
+  requestAnimationFrame(function loop(t){
+    requestAnimationFrame(loop);
+    const ft=Math.min(100,Math.max(0,t-last)),s=due(ft);last=t;if(!s)return;
+    const c0=performance.now();
+    for(let i=0;i<s;i++)sims.forEach(q=>q.step());
+    const c1=performance.now();
+    sims.forEach(q=>q.draw(s));
+    stepMs+=((c1-c0)/s-stepMs)*0.1;drawMs+=(performance.now()-c1-drawMs)*0.1;
+  });
 }
 boot();
 </script>
