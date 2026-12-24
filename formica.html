@@ -339,8 +339,10 @@ function addFood(fx,fy,amt){
   if(piles.length<120)piles.push({x:fx,y:fy,a:amt});
 }
 function scatterFood(){const c=6+(Math.random()*4|0);
-  for(let i=0;i<c;i++){const a=Math.random()*TAU,rr=fw*(0.20+Math.random()*0.24);
-    addFood(nest.x+Math.cos(a)*rr,nest.y+Math.sin(a)*rr,180+(Math.random()*220|0));}}
+  for(let i=0;i<c;i++){let fx,fy;
+    do{const a=Math.random()*TAU,rr=0.20+Math.random()*0.24;   // as wide and as high as the floor allows
+      fx=nest.x+Math.cos(a)*rr*fw;fy=nest.y+Math.sin(a)*rr*fh;}while(fx<2||fx>fw-2||fy<2||fy>fh-2);
+    addFood(fx,fy,180+(Math.random()*220|0));}}
 let autofeed=0,afc=0;
 function applyMouse(){
   if(!mouse.down||mouse.mode!==1)return;
