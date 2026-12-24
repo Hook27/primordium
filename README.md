@@ -204,9 +204,12 @@ Every world except Vivarium carries the same kit:
   grid. Every random choice of the step comes from the world's own generator, whose state is part of every
   snapshot. History holds a picture every 0.2 s (positions by id as 16-bit integers relative to the centre,
   species, the followed form, the rules and how far the life story had come) and the exact state every
-  second, and every 0.2 s while the world is being touched; to continue from a picture, the last exact
-  state before it is restored and the untouched steps in between (at most 59) are computed again. A minute
-  of history takes about 18 MB. Drawn with WebGL2: instanced sphere impostors stretched into streaks,
+  second; to continue from a picture, the last exact state before it is restored and the untouched steps
+  in between (at most 48) are computed again. While the world is being touched, and when a step takes more
+  than 3 ms, the exact state is kept every 0.2 s, so playing on from the past never makes you wait. A
+  minute of history takes about 18 MB, or 55 MB with all exact states. *Settings* only rolls combinations
+  the processor can handle (particles² × radius³ up to three times the default), and sliding beyond that
+  yourself brings up a warning. Drawn with WebGL2: instanced sphere impostors stretched into streaks,
   depth-sorted on the CPU and blended far to near into an HDR target, then a bloom pyramid, a tone map and
   dithering; the brackets around a form and the food rings are a 2D overlay, and picking uses a grid of its
   own over the moment on screen, live or past. Without WebGL2 it falls back to Canvas sprites in the same

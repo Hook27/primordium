@@ -517,7 +517,9 @@ function mkSliders(list,host){list.forEach(d=>{
   const val=document.createElement("b");val.textContent=d.f(d.g());
   const inp=document.createElement("input");inp.type="range";inp.min=d.mn;inp.max=d.mx;inp.step=d.st;inp.value=d.g();
   inp.setAttribute("aria-label",d.t);
-  inp.addEventListener("input",()=>applySlider(d,inp.value));
+  inp.addEventListener("input",()=>{applySlider(d,inp.value);
+    if((d.k==="n"||d.k==="rN")&&load(P.n,P.rN)>LOAD_MAX)
+      msg("That is a lot to work out: this many particles within each other's reach. Fewer of them, or a smaller radius, keep it smooth.");});
   lab.appendChild(nm);lab.appendChild(val);host.appendChild(lab);host.appendChild(inp);
   rngs[d.k]={inp,val,d};
 });}
@@ -527,7 +529,16 @@ function applySlider(d,v){
   d.s(""+v);const r=rngs[d.k];r.inp.value=v;r.val.textContent=d.f(d.g());
   if(d.rule)rulesChanged();
 }
-function randSettings(){defs.forEach(d=>applySlider(d,Math.round((d.mn+Math.random()*(d.mx-d.mn))/d.st)*d.st));}
+// The time a step takes grows with the square of the count and the cube of the radius (in a smaller deep the
+// particles are closer together still). It starts out at about 37 thousand; at 8000 particles and a radius
+// of 30% it would be 1.6 million, a dozen seconds of work for one second of life. Settings only rolls what
+// is feasible.
+const LOAD_MAX=110000,load=(cnt,r)=>cnt*cnt*r*r*r*(880/L)**3;
+function randSettings(){
+  const v={};
+  do for(const d of defs)v[d.k]=Math.round((d.mn+Math.random()*(d.mx-d.mn))/d.st)*d.st;while(load(v.n,v.rN)>LOAD_MAX);
+  defs.forEach(d=>applySlider(d,v[d.k]));
+}
 function resetSettings(){defs.concat(lensDefs).forEach(d=>applySlider(d,DEF[d.k]));}
 function onK(){gk=0;hue=homeHue(P.k);buildColors();genSeed(seed);newWorld();buildMx();buildFood();}
 
@@ -750,7 +761,9 @@ function cameraStep(){
 // Every 0.2 s a picture: positions (by id, 16-bit, relative to the centre), species, the centre, the
 // followed form, the rules and how far the life story had come. Every second the exact state, and every
 // 0.2 s while you touch the world. To continue from a picture, the last exact state before it is
-// restored and the untouched steps in between are computed again, exactly.
+// restored and the untouched steps in between are computed again, exactly. That is up to 48 steps: when
+// they are slow (over SLOW ms each) the exact state is kept with every picture, so there is never a wait.
+const SLOW=3;let stepMs=0;
 let frames=[],exacts=[];
 const QS=32767/(0.6*L),framePool=[],exactPool=[];
 function pushFrame(){
@@ -784,7 +797,7 @@ function trimHistory(){
 }
 function record(force){
   if(!recording||(!force&&stepN%FRAME!==0))return;
-  if(force||touched||stepN%EXACT===0||!exacts.length){pushExact();touched=false;}
+  if(force||touched||stepN%EXACT===0||stepMs>SLOW||!exacts.length){pushExact();touched=false;}
   pushFrame();trimHistory();
 }
 function resetHistory(){
@@ -1838,7 +1851,8 @@ function frame(t){
   if(mode==="live"){   // 60 steps a second, whatever the display's rate
     if(mouse.act)mouseWorld();
     acc+=dtR;let s=Math.floor(acc*60+0.3);if(s>2)s=2;
-    for(let i=0;i<s;i++)step();acc-=s/60;if(acc>2/60||acc<-0.5/60)acc=0;
+    const c1=performance.now();for(let i=0;i<s;i++)step();if(s)stepMs+=((performance.now()-c1)/s-stepMs)*0.1;
+    acc-=s/60;if(acc>2/60||acc<-0.5/60)acc=0;
   }else acc=0;
   if(lost){lost=false;msg("The form dissolved. Drag the timeline back to see it again.");}
   if(feed.on&&t-feed.t>=100){feed.t=t;feedAt(feed.sx,feed.sy,4);}   // strewing while held
