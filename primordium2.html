@@ -404,7 +404,7 @@ mx.addEventListener("pointermove",e=>{
   let v=drag.v-(e.clientY-drag.y)/120;v=v<-1?-1:v>1?1:v;
   mat[drag.i*8+drag.j]=v;colorCell(drag.d);
 });
-addEventListener("pointerup",()=>{drag=null;mouse.down=false;});
+["pointerup","pointercancel"].forEach(ev=>addEventListener(ev,()=>{drag=null;mouse.down=false;}));
 
 // ---- sliders ----
 const defs=[

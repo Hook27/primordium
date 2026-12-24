@@ -598,7 +598,7 @@ $("x").onclick=hideUI;
 $("tog").onclick=()=>{$("ui").classList.remove("hide");$("tog").style.display="none";armHide();};
 cv.addEventListener("pointerdown",e=>{mouse.down=true;mouse.x=e.clientX;mouse.y=e.clientY;$("hint").style.opacity=0;});
 cv.addEventListener("pointermove",e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
-addEventListener("pointerup",()=>{mouse.down=false;});
+["pointerup","pointercancel"].forEach(ev=>addEventListener(ev,()=>{mouse.down=false;}));
 
 // ---- boot ----
 try{

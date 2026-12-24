@@ -714,7 +714,7 @@ function toWorld(ev){
 }
 cv.addEventListener("pointerdown",e=>{const p=toWorld(e);stir.on=true;stir.x=p.x;stir.y=p.y;stir.s=sim.rMax*0.9;});
 cv.addEventListener("pointermove",e=>{if(!stir.on)return;const p=toWorld(e);stir.x=p.x;stir.y=p.y;});
-addEventListener("pointerup",()=>{stir.on=false;});
+["pointerup","pointercancel"].forEach(ev=>addEventListener(ev,()=>{stir.on=false;}));
 
 /* ============================================================
    4. SCANNER: warmdraaien -> meetvenster -> classificatie
