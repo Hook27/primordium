@@ -46,8 +46,9 @@ rather than `pow`, since IEEE754 specifies the former exactly. A seed therefore 
 creature on every machine.
 
 Two modes: **safari** (scan seed space, classify, catch into a bestiary held in `localStorage`) and
-the **breeding lab** (six offspring per generation, pick the one closest to a hidden target organism,
-scored on the same ten measured traits).
+the **breeding lab**: work toward a breeding goal you can see, such as a Rotor or five-fold symmetry,
+that only 1 to 8% of seeds reach by themselves. Every generation shows the parent and five mutated
+offspring, measured exactly as in the safari; pick the next parent, for at most eight generations.
 
 ## Navis: the travelling world
 
