@@ -860,7 +860,7 @@ function capture(){
   const a=S.arch;
   dex.unshift({
     id,seed:sim.custom?null:sim.seed,
-    mat:sim.custom?Array.from(sim.mat,v=>+v.toFixed(3)):null,
+    mat:sim.custom?Array.from(sim.mat):null,   // onafgerond: één cijfer verschil is na 600 stappen een ander wezen
     arch:a,name:latin(sim.custom?hashMatrix():sim.seed,a),
     m:{bodies:+S.m.bodies.toFixed(1),spin:+S.m.spin.toFixed(2),travel:+S.m.travel.toFixed(2),
        sym:S.m.symOrder,symStr:+S.m.symStr.toFixed(2),seg:+S.m.seg.toFixed(2),
