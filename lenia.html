@@ -489,18 +489,16 @@ function render(){
   quad();
 }
 
-// ---- life signs: mass & activity, read back sparsely ----
-let rowBuf=null;
-function lifeSigns(){                    // 3 rows across the dish
-  if(!rowBuf||rowBuf.length<fw*4)rowBuf=new Float32Array(fw*4);
+// ---- life signs: mass & activity of the whole dish, read back twice a second ----
+let dishBuf=null;
+function lifeSigns(){
+  const n=fw*fh;if(!dishBuf||dishBuf.length!==n*4)dishBuf=new Float32Array(n*4);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fboState[si]);
-  let mass=0,act=0,n=0;
-  for(const fy of [0.25,0.5,0.75]){
-    gl.readPixels(0,Math.floor(fh*fy),fw,1,gl.RGBA,gl.FLOAT,rowBuf);
-    for(let i=0;i<fw;i++){mass+=rowBuf[i*4];act+=Math.abs(rowBuf[i*4+1])*rowBuf[i*4];n++;}
-  }
+  gl.readPixels(0,0,fw,fh,gl.RGBA,gl.FLOAT,dishBuf);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-  return {mass:mass/n,act:act/n};
+  let mass=0,act=0;const b=dishBuf;
+  for(let i=0;i<n*4;i+=4){mass+=b[i];act+=Math.abs(b[i+1])*b[i];}
+  return {mass,mean:mass/n,act:act/n};
 }
 
 // ---- audio: growth conducts a generative ambient piece ----
@@ -546,8 +544,8 @@ function frame(t){
   render();
   fr++;
   if(fr%30===0&&!P.paused){
-    const {mass,act}=lifeSigns();
-    if(mass<0.004||mass>0.985)spawn();   // extinction or total saturation: reseed the dish
+    const {mass,mean,act}=lifeSigns();
+    if(mass<2||mean>0.985)spawn();       // extinct (one Orbium alone weighs about 74) or saturated: reseed the dish
     eSm+=(act-eSm)*0.3;ePk=Math.max(ePk*0.99,eSm,1e-6);
   }
   if(audioOn&&actx){
