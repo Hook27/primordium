@@ -194,13 +194,21 @@ function allocField(){
   imgData=octx.createImageData(fw,fh);
 }
 let booted=false;
+// a scent field stretched along to the new size (the nearest cell; the next steps smooth it)
+function stretch(f,ow,oh){const g=new Float32Array(fw*fh);
+  for(let y=0;y<fh;y++){const row=((y+0.5)*oh/fh|0)*ow;for(let x=0;x<fw;x++)g[y*fw+x]=f[row+((x+0.5)*ow/fw|0)];}
+  return g;}
 function resize(){
   W=cv.width=innerWidth;H=cv.height=innerHeight;
-  const scale=Math.min(1,330/Math.max(W,H));
+  const scale=Math.min(1,330/Math.max(W,H)),ow=fw,oh=fh,oldH=homeF,oldF=foodF;
   fw=Math.max(16,Math.round(W*scale));fh=Math.max(16,Math.round(H*scale));
+  if(fw===ow&&fh===oh)return;
   allocField();
-  genWorld(booted?seed:(Math.random()*4294967296)>>>0);
-  spawn();booted=true;
+  if(!booted){genWorld((Math.random()*4294967296)>>>0);spawn();booted=true;return;}
+  const sx=fw/ow,sy=fh/oh;                   // the whole colony moves along with the window
+  homeF=stretch(oldH,ow,oh);foodF=stretch(oldF,ow,oh);
+  for(let i=0;i<n;i++){ax[i]*=sx;ay[i]*=sy;}
+  nest={x:nest.x*sx,y:nest.y*sy};for(const p of piles){p.x*=sx;p.y*=sy;}
 }
 addEventListener("resize",resize);
 

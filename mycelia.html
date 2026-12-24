@@ -185,11 +185,18 @@ function allocField(){
   off=document.createElement("canvas");off.width=fw;off.height=fh;octx=off.getContext("2d");
   imgData=octx.createImageData(fw,fh);
 }
+// a scent field stretched along to the new size (the nearest cell; the next steps smooth it)
+function stretch(f,ow,oh){const g=new Float32Array(fw*fh);
+  for(let y=0;y<fh;y++){const row=((y+0.5)*oh/fh|0)*ow;for(let x=0;x<fw;x++)g[y*fw+x]=f[row+((x+0.5)*ow/fw|0)];}
+  return g;}
 function resize(){
   W=cv.width=innerWidth;H=cv.height=innerHeight;
-  const scale=Math.min(1,340/Math.max(W,H));
+  const scale=Math.min(1,340/Math.max(W,H)),ow=fw,oh=fh,old=field;
   fw=Math.max(16,Math.round(W*scale));fh=Math.max(16,Math.round(H*scale));
-  allocField();spawn();
+  if(fw===ow&&fh===oh)return;
+  allocField();if(!n){spawn();return;}
+  field=old.map(f=>stretch(f,ow,oh));        // the culture grows or shrinks along with the window
+  for(let i=0;i<n;i++){ax[i]*=fw/ow;ay[i]*=fh/oh;}
 }
 addEventListener("resize",resize);
 
