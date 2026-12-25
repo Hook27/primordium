@@ -3,16 +3,16 @@
 1 ICON "abyssus.ico"
 STRINGTABLE { 1 "Abyssus" }   /* de naam in de lijst van Windows */
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 1,0,1,0
+PRODUCTVERSION 1,0,1,0
 FILETYPE VFT_APP
 {
   BLOCK "StringFileInfo" { BLOCK "040904B0" {
     VALUE "FileDescription", "Abyssus - schermbeveiliging"
     VALUE "ProductName", "Primordia"
     VALUE "OriginalFilename", "Abyssus.scr"
-    VALUE "FileVersion", "1.0"
-    VALUE "ProductVersion", "1.0"
+    VALUE "FileVersion", "1.0.1"
+    VALUE "ProductVersion", "1.0.1"
   } }
   BLOCK "VarFileInfo" { VALUE "Translation", 0x409, 1200 }
 }

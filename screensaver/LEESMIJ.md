@@ -42,8 +42,10 @@ Abyssus.scr /f 1 684 456 300 10 film                        # vijf minuten regie
 De functies heten zoals in `abyssus.html` en rekenen in dezelfde volgorde. Vergeleken op 25-12-2026: hetzelfde
 zaad en dezelfde soep geven tot 3000 stappen ver bit voor bit dezelfde posities, en het beeld van hetzelfde
 moment verschilt gemiddeld minder dan 0,1 op 255. Alleen deeltjes vlak voor de lens vervagen hier, wat op de site niet
-gebeurt. Getest onder Wine met een nagebootste grafische kaart, nog niet op een echte Windows-computer. Wijzigt de krachtwet of een shader in `abyssus.html`, neem dat dan
-hier over.
+gebeurt. Wijzigt de krachtwet of een shader in `abyssus.html`, neem dat dan hier over.
+
+Getest onder Wine met een nagebootste grafische kaart. Test na een wijziging ook vanuit een map met een `ö` of een
+spatie in het pad: Windows zet daar niet altijd aanhalingstekens omheen.
 
 ## Bewust weggelaten (t.o.v. Abyssus)
 

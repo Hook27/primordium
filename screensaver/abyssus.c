@@ -813,15 +813,16 @@ static void draai(void)
 /* Zonder bruikbare OpenGL (bijvoorbeeld via Extern bureaublad): zwart, met een zinnetje dat steeds ergens anders staat. */
 static void zonderGL(void)
 {
-  static const WCHAR tekst[] = L"Abyssus heeft een grafische kaart met OpenGL 3.3 nodig."; double volgende = 0; MSG m;
+  double volgende = 0; MSG m;
   while (!klaar && !(ouder && !IsWindow(ouder))) {
     while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) klaar = 1; TranslateMessage(&m); DispatchMessageW(&m); }
     if (nu() > volgende) {
       volgende = nu() + 8;
       for (int i = 0; i < nBeeld; i++) {
         RECT r = { 0, 0, beeld[i].pw, beeld[i].ph }; SIZE z; HDC d = beeld[i].dc; FillRect(d, &r, (HBRUSH)GetStockObject(BLACK_BRUSH));
-        SetBkMode(d, TRANSPARENT); SetTextColor(d, RGB(110, 110, 140)); GetTextExtentPoint32W(d, tekst, (int)wcslen(tekst), &z);
-        if (z.cx < r.right) TextOutW(d, (int)(toeval() * (r.right - z.cx)), (int)(toeval() * (r.bottom - z.cy)), tekst, (int)wcslen(tekst));
+        const WCHAR *zin = voorbeeld ? L"geen OpenGL 3.3" : L"Abyssus heeft een grafische kaart met OpenGL 3.3 nodig."; const int n = (int)wcslen(zin);
+        SetBkMode(d, TRANSPARENT); SetTextColor(d, RGB(110, 110, 140)); GetTextExtentPoint32W(d, zin, n, &z);
+        TextOutW(d, (int)(toeval() * klem(r.right - z.cx, 0, 1e5)), (int)(toeval() * klem(r.bottom - z.cy, 0, 1e5)), zin, n);
       }
     }
     Sleep(50);
@@ -870,20 +871,28 @@ static int proef(const char *regel)
   fwrite(p, 4, (size_t)w * h, u); fclose(u); return glGetError() ? 5 : 0;
 }
 #endif
-/* ---------- hoe Windows een schermbeveiliging start: /s, /p <venster> of /c ---------- */
+/* ---------- hoe Windows een schermbeveiliging start: /s, /p <venster>, /c of /c:<venster> ----------
+ * De opdracht staat altijd achteraan, dus hij wordt van achteren gelezen. Ervoor staat het pad van het bestand, vaak
+ * zonder aanhalingstekens; de regel die WinMain krijgt, breekt daarin af bij een letter als de o met puntjes. */
+static WCHAR opdracht(HWND *bij)
+{
+  const WCHAR *r = GetCommandLineW(); int e = (int)wcslen(r); *bij = NULL;
+  while (e && (r[e - 1] == ' ' || r[e - 1] == '"')) e--;
+  int i = e; while (i && r[i - 1] >= '0' && r[i - 1] <= '9') i--;
+  if (i < e) *bij = (HWND)(UINT_PTR)_wcstoui64(r + i, NULL, 10);
+  while (i && (r[i - 1] == ' ' || r[i - 1] == ':')) i--;
+  if (i < 2 || (r[i - 2] != '/' && r[i - 2] != '-') || (i > 2 && r[i - 3] != ' ' && r[i - 3] != '"')) return 'c';   /* geen opdracht */
+  return r[i - 1] | 32;
+}
 int WINAPI WinMain(HINSTANCE h, HINSTANCE hp, LPSTR regel, int toon)
 {
-  (void)hp; (void)toon; prog_h = h; const char *c = regel; while (*c == ' ' || *c == '"') c++;
-  if (*c == '/' || *c == '-') c++;
-  const char wat = (char)(*c | 32); if (*c) c++;
-  while (*c && (*c < '0' || *c > '9')) c++;
-  const HWND bij = (HWND)(UINT_PTR)strtoull(c, NULL, 10);
+  (void)hp; (void)regel; (void)toon; prog_h = h; HWND bij; const WCHAR wat = opdracht(&bij);
 #ifdef PROEF
-  if (wat == 't') return proef(regel);
-  if (wat == 'f') return film(regel);
+  if ((regel = strstr(GetCommandLineA(), " /t "))) return proef(regel);
+  if ((regel = strstr(GetCommandLineA(), " /f "))) return film(regel);
 #endif
   if (wat != 's' && wat != 'p') {
-    MessageBoxW(IsWindow(bij) ? bij : NULL, L"Abyssus heeft geen instellingen.\n\nDe camera cirkelt om de diepte en reist af en toe een poosje mee met een vorm. "
+    MessageBoxW(IsWindow(bij) ? bij : NULL, L"Abyssus 1.0.1 heeft geen instellingen.\n\nDe camera cirkelt om de diepte en reist af en toe een poosje mee met een vorm. "
       L"Om de vier minuten krijgt de wereld nieuwe regels.\n\nBeweeg de muis, klik of druk op een toets om te stoppen.", L"Abyssus", MB_OK | MB_ICONINFORMATION);
     return 0;
   }
