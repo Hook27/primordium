@@ -164,8 +164,9 @@
   /* ---- toast ---- */
   #toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(14px);
     z-index:10;padding:9px 16px;border-radius:10px;background:rgba(9,13,21,.94);
-    border:1px solid var(--line);font-size:11px;letter-spacing:.5px;opacity:0;
-    transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap}
+    border:1px solid var(--line);font-size:11px;letter-spacing:.5px;line-height:1.6;opacity:0;
+    transition:opacity .3s,transform .3s;pointer-events:none;
+    width:max-content;max-width:calc(100% - 24px);text-align:center}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   #toast b{color:var(--g)}
 
@@ -290,10 +291,13 @@
   één op de honderd.</p>
 
   <h3>Kweeklab</h3>
-  <p>Je krijgt een onbekend doelorganisme te zien. Elke generatie brengt zes nakomelingen voort van
-  dezelfde ouder, allemaal vanaf dezelfde beginposities, zodat verschillen alleen uit het genoom
-  komen. Kies de nakomeling die het doel het dichtst benadert; die wordt de nieuwe ouder. Met
-  <b>straling</b> regel je hoe wild de mutaties zijn. Acht generaties, daarna is het doel voorbij.</p>
+  <p>Je krijgt een <b>kweekdoel</b> te zien, zoals een Rotor, vijfvoudige symmetrie of één lichaam met
+  70% van alle materie: iets wat maar 1 tot 8% van alle seeds vanzelf haalt. Elke generatie toont de
+  ouder en vijf gemuteerde nakomelingen, allemaal vanaf dezelfde beginposities, zodat verschillen
+  alleen uit het genoom komen. Ze worden doorgemeten zoals in de safari; wie het dichtst bij het doel
+  komt, krijgt een gele rand. Kies zelf wie de volgende ouder wordt, en regel met <b>straling</b> hoe
+  wild de mutaties zijn. Haalt er een het doel, dan kun je dat genoom meenemen naar de safari. Na acht
+  generaties is de opdracht voorbij.</p>
 
   <h3>Wat de bak vast houdt</h3>
   <p>De bak is altijd exact even groot en wordt nooit uitgerekt naar je scherm. Deeltjeszwermen zijn
@@ -303,7 +307,8 @@
   <h3>Toetsen</h3>
   <p><code>r</code> nieuwe seed &middot; <code>m</code> muteren &middot; <code>c</code> vangen &middot;
   <code>l</code> kweeklab &middot; <code>b</code> bestiarium &middot; <code>i</code> deze uitleg
-  &middot; <code>esc</code> terug naar de safari. Sleep over de bak om de zwerm op te schrikken.</p>
+  &middot; <code>esc</code> terug naar de safari. Ligt het oordeel vast, sleep dan over de bak om de
+  zwerm op te schrikken.</p>
 
   <p class="cr">Eén zelfstandig HTML-bestand &middot; geen libraries, geen netwerk, geen bestanden.
   Vangsten staan in de opslag van je eigen browser. Gebouwd met Claude.</p>
@@ -401,7 +406,7 @@ class Sim{
       const c=cy*cols+cx;nxt[i]=head[c];head[c]=i;
     }
   }
-  step(){
+  step(st){   // st: roeren met de muis; alleen de safaribak krijgt het mee, en pas na het oordeel
     const {n,x,y,vx,vy,typ,nxt,head,cols,rows,mat,k,W,H}=this;
     const rM=this.rMax,r2=rM*rM,cw=W/cols,ch=H/rows;
     // dt/fhl ligt vast op 0,5; sqrt is door IEEE754 exact voorgeschreven en Math.pow
@@ -439,9 +444,9 @@ class Sim{
         }
       }
       let nvx=vx[i]*ff+fx*fpf*dt,nvy=vy[i]*ff+fy*fpf*dt;
-      if(stir.on){
-        const dx=xi-stir.x,dy=yi-stir.y,md=Math.sqrt(dx*dx+dy*dy);
-        if(md<stir.r&&md>0){const pp=(1-md/stir.r)*stir.s/md;nvx+=dx*pp;nvy+=dy*pp;}
+      if(st&&st.on){
+        const dx=xi-st.x,dy=yi-st.y,md=Math.sqrt(dx*dx+dy*dy);
+        if(md<st.r&&md>0){const pp=(1-md/st.r)*st.s/md;nvx+=dx*pp;nvy+=dy*pp;}
       }
       vx[i]=nvx;vy[i]=nvy;
     }
@@ -667,7 +672,7 @@ function buildColors(k){cols_=[];for(let i=0;i<k;i++)cols_.push("hsl("+(i/k*360|
 function layout(){
   dpr=Math.min(2,devicePixelRatio||1);
   const w=innerWidth,h=innerHeight;
-  cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+"px";cv.style.height=h+"px";
+  cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+"px";cv.style.height=h+"px";dirty=true;
   if(!sim)sim=new Sim();                             // vaste kweekbak van 640x440
   view.s=Math.min(cv.width/sim.W,cv.height/sim.H);   // passend, niet uitgerekt
   view.ox=(cv.width-sim.W*view.s)/2;
@@ -705,7 +710,8 @@ function drawSim(s,g,cw,ch,{fade=0.20,radPx=2.6,clear=false}={}){
   }
   g.restore();
 }
-function draw(){drawSim(sim,ctx,cv.width,cv.height,{radPx:2.6*dpr});}
+// s: het aantal tikken sinds het vorige beeld, want de sporen vervagen per tik
+function draw(s){drawSim(sim,ctx,cv.width,cv.height,{radPx:2.6*dpr,fade:1-Math.pow(0.80,s)});}
 
 function toWorld(ev){
   const r=cv.getBoundingClientRect();
@@ -714,7 +720,7 @@ function toWorld(ev){
 }
 cv.addEventListener("pointerdown",e=>{const p=toWorld(e);stir.on=true;stir.x=p.x;stir.y=p.y;stir.s=sim.rMax*0.9;});
 cv.addEventListener("pointermove",e=>{if(!stir.on)return;const p=toWorld(e);stir.x=p.x;stir.y=p.y;});
-addEventListener("pointerup",()=>{stir.on=false;});
+["pointerup","pointercancel"].forEach(ev=>addEventListener(ev,()=>{stir.on=false;}));
 
 /* ============================================================
    4. SCANNER: warmdraaien -> meetvenster -> classificatie
@@ -744,7 +750,7 @@ function scanTick(){
     if(S.f>=WARM){S.phase="measure";S.f=0;S.snaps=[];sim.track();}
     return;
   }
-  if(S.phase==="idle"){sim.step();return;}   // oordeel staat vast; de bak leeft door
+  if(S.phase==="idle"){sim.step(stir);return;}   // oordeel staat vast; de bak leeft door en je mag roeren
   // Zelfde volgorde als de offline steekproef: eerst meten, dan stappen. Eén stap
   // verschil kan bij grensgevallen een ander archetype opleveren.
   if(S.f%EVERY===0){
@@ -835,9 +841,12 @@ const store={
 };
 let dex=[];
 try{dex=JSON.parse(store.get(DEXKEY,"[]"));}catch(e){dex=[];}
+// Geeft terug of het lukte: wie zelf ook iets te melden heeft, neemt de waarschuwing daarin op.
 function saveDex(){
-  if(!store.set(DEXKEY,JSON.stringify(dex)))toast("opslag niet beschikbaar — alleen deze sessie");
+  const ok=store.set(DEXKEY,JSON.stringify(dex));
+  if(!ok)toast("opslag vol of niet beschikbaar — alleen deze sessie");
   refreshRank();
+  return ok;
 }
 function refreshRank(){
   $("rCount").textContent=dex.length;
@@ -860,20 +869,22 @@ function capture(){
   const a=S.arch;
   dex.unshift({
     id,seed:sim.custom?null:sim.seed,
-    mat:sim.custom?Array.from(sim.mat,v=>+v.toFixed(3)):null,
+    mat:sim.custom?Array.from(sim.mat):null,   // onafgerond: één cijfer verschil is na 600 stappen een ander wezen
     arch:a,name:latin(sim.custom?hashMatrix():sim.seed,a),
     m:{bodies:+S.m.bodies.toFixed(1),spin:+S.m.spin.toFixed(2),travel:+S.m.travel.toFixed(2),
        sym:S.m.symOrder,symStr:+S.m.symStr.toFixed(2),seg:+S.m.seg.toFixed(2),
        stab:+S.m.stability.toFixed(2)},
     img:thumb(),ts:Date.now()
   });
-  if(dex.length>120)dex.length=120;
-  saveDex();
-  const r=rarity(a);
-  toast("gevangen: <b>"+dex[0].name+"</b> · "+r.t);
+  const weg=dex.length>120?dex.pop():null;
+  const regels=["gevangen: <b>"+dex[0].name+"</b> · "+rarity(a).t];
+  if(weg)regels.push("bestiarium vol (120) · oudste vangst <b>"+weg.name+"</b> vervallen");
+  if(!saveDex())regels.push("opslaan mislukt · deze vangst blijft alleen deze sessie");
   $("bCatch").disabled=true;
   $("bCatch").innerHTML="&#10003; al in bestiarium";
-  checkContract(true);
+  const klaar=checkContract(true);
+  if(klaar)regels.push("contract voltooid · <b>"+klaar+"</b>");
+  toast(regels.join("<br>"),1000+1600*regels.length);   // één melding, zodat niets een ander overschrijft
 }
 function renderChips(){
   const box=$("chips");box.innerHTML="";
@@ -956,9 +967,10 @@ function checkContract(onCapture){
   $("ctrP").textContent=ok?"status: VOLDAAN — vang het specimen":"status: nog niet voldaan";
   $("ctrP").style.color=ok?"var(--g)":"";
   if(ok&&onCapture){
+    const t=contract.t;
     contractsDone++;store.set("vivarium.ctr",contractsDone);
-    toast("contract voltooid · <b>"+contract.t+"</b>");
     refreshRank();newContract();
+    return t;
   }
 }
 /* ============================================================
@@ -1165,9 +1177,9 @@ function labOpen(){
    7. UI-BEDRADING
    ============================================================ */
 let toastT;
-function toast(html){
+function toast(html,ms){
   const t=$("toast");t.innerHTML=html;t.classList.add("show");
-  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2600);
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),ms||2600);
 }
 function showTab(which){
   $("dex").classList.toggle("show",which==="dex");
@@ -1201,7 +1213,9 @@ $("bScan").onclick=()=>rescan((Math.random()*4294967296)>>>0);
 $("bMut").onclick=()=>{sim.mutate(0.22);rescan(null,true);toast("genoom gemuteerd");};
 $("bCatch").onclick=capture;
 $("bLoad").onclick=()=>{
-  const v=parseInt($("seedIn").value.trim(),36);
+  const s=$("seedIn").value.trim();
+  if(/^gemuteerd$/i.test(s))return;                  // het eigen opschrift van de bak, geen code
+  const v=parseInt(s,36);
   if(!isNaN(v))rescan(v>>>0);else toast("ongeldige code");
 };
 $("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("bLoad").click();});
@@ -1217,7 +1231,8 @@ $("bExport").onclick=()=>{
     ()=>toast("kopiëren niet toegestaan"));
 };
 addEventListener("keydown",e=>{
-  if(e.target.tagName==="INPUT")return;
+  if(e.target.tagName==="INPUT"&&e.target.type!=="range")return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
   const c=e.key.toLowerCase();
   if(c==="r")$("bScan").click();
   else if(c==="m")$("bMut").click();
@@ -1232,19 +1247,32 @@ addEventListener("keydown",e=>{
 });
 
 /* ============================================================
-   8. HOOFDLUS
+   8. HOOFDLUS: 60 tikken per seconde, hoe snel het scherm ook is
    ============================================================ */
-const hud=$("hud");let last=performance.now(),fps=60;
+const hud=$("hud");let last=performance.now(),fps=60,dirty=true;
+// Hoeveel tikken zijn er aan de beurt? Zoals in Abyssus: door de +0.3 krijgt elk beeld er precies één, ook
+// als de beelden iets onregelmatig komen. Een traag apparaat haalt hooguit één tik in, en alleen als twee
+// tikken en het tekenen ruim passen in de tijd die dit scherm een beeld geeft (gap). Af en toe probeert
+// het er een zonder, voor het geval dat dat veranderd is.
+let acc=0,gap=0,prev=0,twos=0,stepMs=0,drawMs=0;
+function due(ft){
+  if(prev<2)gap=!gap||ft<gap?ft:gap+(ft-gap)*0.1;
+  acc+=ft*0.06;let s=Math.floor(acc+0.3);
+  if(s>1)s=2*stepMs+drawMs<0.7*gap&&++twos%100?2:1;
+  acc-=s;if(acc>2||acc<-0.5)acc=0;
+  return prev=s;
+}
 function frame(t){
   requestAnimationFrame(frame);
-  const ft=t-last;last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
-  if(lab.on){
-    labTick();                                  // de safaribak staat toch achter het lab
-  }else{
-    scanTick();
-    draw();
-  }
+  const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
+  const s=due(ft);if(!s&&!dirty)return;         // niets nieuws: nog eens tekenen laat alleen de sporen sneller vervagen
+  const c0=performance.now();
+  for(let i=0;i<s;i++)if(lab.on)labTick();else scanTick();   // de safaribak staat toch achter het lab
+  const c1=performance.now();
+  if(!lab.on)draw(s||1);
+  dirty=false;
   hud.textContent=(fps|0)+" fps · "+sim.n+" deeltjes · "+sim.k+" soorten";
+  if(s)stepMs+=((c1-c0)/s-stepMs)*0.1;drawMs+=(performance.now()-c1-drawMs)*0.1;
 }
 
 /* ---- start ---- */

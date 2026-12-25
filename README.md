@@ -46,8 +46,9 @@ rather than `pow`, since IEEE754 specifies the former exactly. A seed therefore 
 creature on every machine.
 
 Two modes: **safari** (scan seed space, classify, catch into a bestiary held in `localStorage`) and
-the **breeding lab** (six offspring per generation, pick the one closest to a hidden target organism,
-scored on the same ten measured traits).
+the **breeding lab**: work toward a breeding goal you can see, such as a Rotor or five-fold symmetry,
+that only 1 to 8% of seeds reach by themselves. Every generation shows the parent and five mutated
+offspring, measured exactly as in the safari; pick the next parent, for at most eight generations.
 
 ## Navis: the travelling world
 
@@ -166,7 +167,9 @@ another species, hollow shells, coiling chains and tumbling spirals. Like Navis,
 Every world except Vivarium carries the same kit:
 
 - **Sliders** for live tuning, with sensible **presets**
-- A 32-bit **seed** to save, share and reproduce a creature / map / flock
+- A 32-bit **seed** to save, share and reproduce a creature / map / flock. Where the rules also depend on
+  the number of species, that comes along: `1f8bzg0-4` sets four species first. A seed without it keeps
+  the number you have.
 - Five **colour palettes**
 - **Generative audio** — the simulation conducts an ambient pentatonic piece, driven by its own activity
 - **Save PNG** of the artwork
@@ -175,8 +178,15 @@ Every world except Vivarium carries the same kit:
 
 ## Tech notes
 
+- **Sharpness** — Primordium, Formica, Sturnus and Navis are drawn at the display's own resolution, up to two
+  pixels per CSS pixel, as Vivarium and Abyssus were. If frames then come too slowly they try one pixel per
+  CSS pixel, and keep it only if that clearly helps. The physics always goes by CSS pixels.
+- **Tempo** — every world takes 60 steps a second, whatever the display's refresh rate, and is drawn after
+  a step (Navis also in between). A slow device catches up at most one step per frame, and only with time
+  to spare; Primordium II and Lenia never do. A paused world is only drawn again when something in the
+  picture changes.
 - **Primordium** — O(n) particle simulation on a spatial hash, asymmetric force matrix.
-- **Primordium II** — the same force law in its continuum limit, entirely on the GPU (WebGL2): each species deposits a density field, the fields are blurred to the interaction radius, and every particle surfs their gradients in a fragment shader. Rendered with HDR trails and a two-level bloom pyramid. Scales to hundreds of thousands of particles.
+- **Primordium II** — the same force law in its continuum limit, entirely on the GPU (WebGL2): each species deposits a density field, the fields are blurred to the interaction radius, and every particle surfs their gradients in a fragment shader. Rendered with HDR trails and a two-level bloom pyramid. Scales to hundreds of thousands of particles. On a GPU that cannot keep up it sheds nearly half of them after four seconds and says so, unless you set their number yourself; if that makes no clear difference they all come back.
 - **Lenia** — Bert Chan's continuous cellular automaton on the GPU: a polar-sampled ring kernel convolved in a fragment shader, a Gaussian growth function, bicubic upscaling and HDR bloom. The Orbium preset plants the authentic published creature; the dish reseeds itself after extinctions.
 - **Mycelia / Formica** — agents reading & depositing onto diffusing scent fields (separable box-blur + evaporation), rendered by tone-mapping the field.
 - **Vivarium** — Primordium's simulation plus a measurement layer: union-find clustering over the
@@ -198,18 +208,23 @@ Every world except Vivarium carries the same kit:
   grid. Every random choice of the step comes from the world's own generator, whose state is part of every
   snapshot. History holds a picture every 0.2 s (positions by id as 16-bit integers relative to the centre,
   species, the followed form, the rules and how far the life story had come) and the exact state every
-  second, and every 0.2 s while the world is being touched; to continue from a picture, the last exact
-  state before it is restored and the untouched steps in between (at most 59) are computed again. A minute
-  of history takes about 18 MB. Drawn with WebGL2: instanced sphere impostors stretched into streaks,
+  second; to continue from a picture, the last exact state before it is restored and the untouched steps
+  in between (at most 48) are computed again. While the world is being touched, and when a step takes more
+  than 3 ms, the exact state is kept every 0.2 s, so playing on from the past never makes you wait. A
+  minute of history takes about 18 MB, or 55 MB with all exact states. *Settings* only rolls combinations
+  the processor can handle (particles² × radius³ up to three times the default), and sliding beyond that
+  yourself brings up a warning. Drawn with WebGL2: instanced sphere impostors stretched into streaks,
   depth-sorted on the CPU and blended far to near into an HDR target, then a bloom pyramid, a tone map and
   dithering; the brackets around a form and the food rings are a 2D overlay, and picking uses a grid of its
   own over the moment on screen, live or past. Without WebGL2 it falls back to Canvas sprites in the same
   order (`?2d` forces it). *Auto quality* watches the frame rate against the processor's own work per
   frame: when frames come too slowly while the processor has time to spare, the deep is drawn with fewer
   pixels (in steps down to about half the resolution, the overlay staying sharp) and with more again after
-  6 s of easy frames, waiting a minute after a step up that did not hold; when the processor is the
+  6 s of easy frames, waiting a minute after a step up that did not hold. A step down that does not make
+  frames come clearly faster is taken back and not tried again for five minutes: then something else sets
+  the pace, such as a browser that saves the battery at 30 frames a second. When the processor is the
   bottleneck it says once that fewer particles will help. Save PNG always renders at full resolution.
-- **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free.
+- **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free. Separation grows the closer two birds come and cohesion fades there, so a flock keeps its birds apart instead of collapsing; the roost pulls rather than steers, so a flock can wheel around it.
 
 Pure vanilla JavaScript and the Canvas / WebGL2 / Web Audio APIs. Nothing else.
 

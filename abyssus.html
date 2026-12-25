@@ -151,7 +151,7 @@
     <button id="bDef" title="Resets every slider, the lens included, to its starting value.">&#8634; Defaults</button>
     <button id="bSnap" style="grid-column:1/3" title="Saves the current view as a PNG, just the artwork (key S).">&#128247; Save PNG</button>
   </div>
-  <div class="seed">seed <input id="seedIn" spellcheck="false" autocomplete="off" title="Copy a seed to keep the rules, or paste one (Primordium and Navis seeds work too) and press Load"><button id="bSeed">Load</button></div>
+  <div class="seed">seed <input id="seedIn" spellcheck="false" autocomplete="off" title="Copy a seed to keep the rules, or paste one (Primordium and Navis seeds work too) and press Load. The number after the dash is the number of species."><button id="bSeed">Load</button></div>
   <div class="lbl" style="margin-top:9px">voyage</div>
   <div class="btns">
     <button id="bFol" style="grid-column:1/3" title="Follow the largest form near the centre of the view, or let go of the one you follow (key F). You can also click a form.">&#9678; Follow</button>
@@ -264,8 +264,8 @@
     <li><b>Marine snow</b> &mdash; faint motes that take no part in the physics; they are there so you
       feel the parallax when the camera moves through empty water.</li>
     <li><b>Auto quality</b> &mdash; when the graphics chip cannot keep up, the deep is drawn with fewer
-      pixels (down to about half the resolution) and with more again once it can; the panel's
-      <b>Auto quality</b> switch turns it off. When the processor is what cannot keep up, fewer particles
+      pixels (down to about half the resolution, and only as long as that helps) and with more again once
+      it can; the panel's <b>Auto quality</b> switch turns it off. When the processor is what cannot keep up, fewer particles
       help instead. Save PNG is always full resolution.</li>
   </ul>
   <h3>Make it yours</h3>
@@ -517,7 +517,9 @@ function mkSliders(list,host){list.forEach(d=>{
   const val=document.createElement("b");val.textContent=d.f(d.g());
   const inp=document.createElement("input");inp.type="range";inp.min=d.mn;inp.max=d.mx;inp.step=d.st;inp.value=d.g();
   inp.setAttribute("aria-label",d.t);
-  inp.addEventListener("input",()=>applySlider(d,inp.value));
+  inp.addEventListener("input",()=>{applySlider(d,inp.value);
+    if((d.k==="n"||d.k==="rN")&&load(P.n,P.rN)>LOAD_MAX)
+      msg("That is a lot to work out: this many particles within each other's reach. Fewer of them, or a smaller radius, keep it smooth.");});
   lab.appendChild(nm);lab.appendChild(val);host.appendChild(lab);host.appendChild(inp);
   rngs[d.k]={inp,val,d};
 });}
@@ -527,7 +529,16 @@ function applySlider(d,v){
   d.s(""+v);const r=rngs[d.k];r.inp.value=v;r.val.textContent=d.f(d.g());
   if(d.rule)rulesChanged();
 }
-function randSettings(){defs.forEach(d=>applySlider(d,Math.round((d.mn+Math.random()*(d.mx-d.mn))/d.st)*d.st));}
+// The time a step takes grows with the square of the count and the cube of the radius (in a smaller deep the
+// particles are closer together still). It starts out at about 37 thousand; at 8000 particles and a radius
+// of 30% it would be 1.6 million, a dozen seconds of work for one second of life. Settings only rolls what
+// is feasible.
+const LOAD_MAX=110000,load=(cnt,r)=>cnt*cnt*r*r*r*(880/L)**3;
+function randSettings(){
+  const v={};
+  do for(const d of defs)v[d.k]=Math.round((d.mn+Math.random()*(d.mx-d.mn))/d.st)*d.st;while(load(v.n,v.rN)>LOAD_MAX);
+  defs.forEach(d=>applySlider(d,v[d.k]));
+}
 function resetSettings(){defs.concat(lensDefs).forEach(d=>applySlider(d,DEF[d.k]));}
 function onK(){gk=0;hue=homeHue(P.k);buildColors();genSeed(seed);newWorld();buildMx();buildFood();}
 
@@ -750,7 +761,9 @@ function cameraStep(){
 // Every 0.2 s a picture: positions (by id, 16-bit, relative to the centre), species, the centre, the
 // followed form, the rules and how far the life story had come. Every second the exact state, and every
 // 0.2 s while you touch the world. To continue from a picture, the last exact state before it is
-// restored and the untouched steps in between are computed again, exactly.
+// restored and the untouched steps in between are computed again, exactly. That is up to 48 steps: when
+// they are slow (over SLOW ms each) the exact state is kept with every picture, so there is never a wait.
+const SLOW=3;let stepMs=0;
 let frames=[],exacts=[];
 const QS=32767/(0.6*L),framePool=[],exactPool=[];
 function pushFrame(){
@@ -784,7 +797,7 @@ function trimHistory(){
 }
 function record(force){
   if(!recording||(!force&&stepN%FRAME!==0))return;
-  if(force||touched||stepN%EXACT===0||!exacts.length){pushExact();touched=false;}
+  if(force||touched||stepN%EXACT===0||stepMs>SLOW||!exacts.length){pushExact();touched=false;}
   pushFrame();trimHistory();
 }
 function resetHistory(){
@@ -916,16 +929,19 @@ const ov=$("ov"),octx=ov.getContext("2d");
 // When frames come too slowly while the processor still has time to spare, it is the drawing that cannot
 // keep up: then the deep is drawn with fewer pixels (the browser scales the picture up), in steps down to
 // about half the resolution, and with more again once frames come easily. When the processor is the one
-// that cannot keep up, fewer pixels would not help: that is said once. The overlay stays sharp.
+// that cannot keep up, fewer pixels would not help: that is said once. A step down that does not make
+// frames come clearly faster is taken back at once, and not tried again for five minutes: then it is not
+// the drawing either, but for instance a browser that holds itself to 30 a second to spare the battery.
+// The overlay stays sharp.
 const QL=[1,0.8,0.65,0.5,0.4];
-const qual={auto:true,level:0,ft:0,cpu:0,frames:0,good:0,skip:0,upAt:-1e9,block:0,said:false};
+const qual={auto:true,level:0,ft:0,cpu:0,frames:0,good:0,skip:0,upAt:-1e9,block:0,said:false,from:-1,f0:0,hold:0};
 let BDPR=1;
 const effDPR=l=>Math.max(Math.min(0.6,BDPR),BDPR*QL[l]);   // never coarser than 0.6 pixels per css pixel
 function sizeCanvas(){
   BDPR=Math.min(2,window.devicePixelRatio||1);DPR=effDPR(qual.level);
   W=Math.max(1,Math.round(innerWidth*DPR));H=Math.max(1,Math.round(innerHeight*DPR));
   cv.width=W;cv.height=H;ov.width=Math.round(innerWidth*BDPR);ov.height=Math.round(innerHeight*BDPR);
-  Fpx=(H/2)/Math.tan(FOV/2);
+  Fpx=(H/2)/Math.tan(FOV/2);shown="";
   qual.skip=2000;qual.ft=qual.cpu=qual.frames=0;   // judge again once 2 s of frames have settled
 }
 function fcss(){return Fpx/DPR;}
@@ -939,9 +955,14 @@ function qualityTick(t,ft,cpu){
   qual.ft+=ft;qual.cpu+=cpu;qual.frames++;
   if(qual.ft<1500)return;
   const f=1000*qual.frames/qual.ft,share=qual.cpu/qual.ft;qual.ft=qual.cpu=qual.frames=0;
+  if(qual.from>=0){   // the first verdict after a step down
+    const l=qual.from;qual.from=-1;
+    if(f<1.12*qual.f0){qual.hold=t+300000;setQuality(l);return;}
+  }
   if(f<48){
     qual.good=0;
-    if(share<0.6){if(qualDown()&&t-qual.upAt<5000)qual.block=t+60000;}   // straight back down after a step up: wait a minute before trying again
+    if(share<0.6){const l=qual.level;if(t>qual.hold&&qualDown()){qual.from=l;qual.f0=f;
+      if(t-qual.upAt<5000)qual.block=t+60000;}}   // straight back down after a step up: wait a minute before trying again
     else if(mode==="live"&&!qual.said){qual.said=true;
       msg("This device is working hard to keep up with "+n+" particles. Fewer particles (the slider) make it smoother.");}
   }else if(f>57){
@@ -949,7 +970,7 @@ function qualityTick(t,ft,cpu){
   }else qual.good=0;
 }
 function setAutoQual(v){
-  qual.auto=v;qual.good=0;qual.block=0;const b=$("bQual");b.classList.toggle("act",v);b.setAttribute("aria-pressed",v?"true":"false");
+  qual.auto=v;qual.good=qual.block=qual.hold=0;qual.from=-1;const b=$("bQual");b.classList.toggle("act",v);b.setAttribute("aria-pressed",v?"true":"false");
   if(!v)setQuality(0);
   msg(v?"Auto quality: fewer pixels whenever the drawing cannot keep up.":"Full resolution, always.");
 }
@@ -1233,9 +1254,13 @@ function initRenderer(){
       c2.setAttribute("aria-label",cv.getAttribute("aria-label"));cv.replaceWith(c2);cv=c2;sizeCanvas();}
   }
   if(!REN){R2D=REN=makeCanvas2D(cv);}
+  // the graphics chip may drop everything at any time (sleep, a driver update); the world itself lives on
+  // the CPU and plays on, so only the renderer is built again
+  else{cv.addEventListener("webglcontextlost",e=>e.preventDefault());
+    cv.addEventListener("webglcontextrestored",()=>{REN=makeGL(cv);REN.resize();shown="";});}
   REN.resize();
 }
-addEventListener("resize",()=>{sizeCanvas();REN.resize();});
+addEventListener("resize",()=>{sizeCanvas();REN.resize();qual.from=-1;qual.hold=0;});
 
 // ---- audio: the swarm conducts a generative ambient piece ----
 let actx=null,master,dFilt,dGain,send,notes=[],eSm=0,ePk=1,audioOn=0,lastNote=0,noteGap=1;
@@ -1572,7 +1597,7 @@ function travel(){
     while(Math.hypot(wr(x-bx),wr(y-by),wr(z-bz))<R&&++tr<20);
     X[i]=x;Y[i]=y;Z[i]=z;VX[i]=VY[i]=VZ[i]=0;T[i]=(rnd()*k)|0;AFF[id]=0;}
   gridOK=false;buildColors();rulesChanged();buildMx();buildFood();
-  const w=seed.toString(36);
+  const w=code(seed);
   if(LIFE&&LIFE.end===null)lifeEv("voyage","travelled to world "+w+" · "+g+" guest species among "+k);
   msg("Arrived in world "+w+". The form keeps its own rules.");
 }
@@ -1809,7 +1834,7 @@ function syncUI(){
   const K=P.k+r.gk;if(K!==mxK||r.hue!==mxHue)buildMx(K,r.hue);
   for(const key of ["rN","force","fhl","beta","dt"]){const s=rngs[key];s.inp.value=r[key];s.val.textContent=s.d.f(r[key]);}
   paintMx(r.m);
-  if(document.activeElement!==$("seedIn"))$("seedIn").value=r.custom?"custom":r.seed.toString(36);
+  if(document.activeElement!==$("seedIn"))$("seedIn").value=r.custom?"custom":code(r.seed);
   $("bEvo").classList.toggle("act",!!r.evo);
   uiRules=r;
 }
@@ -1826,6 +1851,16 @@ function updHud(t){
   $("bLife").classList.toggle("act",!lifeHidden&&!$("life").hidden);
   updLife();
 }
+// The live deep is drawn every frame. Looking at the past, it is only drawn again when something has changed:
+// the moment, the camera (also when it turns by itself), the lens, the palette, the form under the cursor.
+let shown="";
+function changed(){
+  if(mode==="live"){shown="";return true;}
+  const k=[view,cam.yaw,cam.pitch,cam.dist,cam.focus,cam.vx,cam.vy,cam.vz,P.trail,P.fog,P.dof,P.glow].map(v=>v.toFixed(4)).join()+
+    ","+pal+","+(hover?hover.n+"/"+hover.ids[0]:"");
+  if(k===shown&&!glows.length)return false;
+  shown=k;return true;
+}
 function frame(t){
   requestAnimationFrame(frame);
   const c0=performance.now(),ftRaw=t-last;
@@ -1834,15 +1869,18 @@ function frame(t){
   if(mode==="live"){   // 60 steps a second, whatever the display's rate
     if(mouse.act)mouseWorld();
     acc+=dtR;let s=Math.floor(acc*60+0.3);if(s>2)s=2;
-    for(let i=0;i<s;i++)step();acc-=s/60;if(acc>2/60||acc<-0.5/60)acc=0;
+    const c1=performance.now();for(let i=0;i<s;i++)step();if(s)stepMs+=((performance.now()-c1)/s-stepMs)*0.1;
+    acc-=s/60;if(acc>2/60||acc<-0.5/60)acc=0;
   }else acc=0;
   if(lost){lost=false;msg("The form dissolved. Drag the timeline back to see it again.");}
   if(feed.on&&t-feed.t>=100){feed.t=t;feedAt(feed.sx,feed.sy,4);}   // strewing while held
   displayState();colRgb=colsOf(D.hue).rgb;
   updateView(dtR);hoverUpdate(t);
-  buildInstances();const cpu=performance.now()-c0;
-  REN.render();drawOverlay();updateRing();
-  qualityTick(t,ftRaw,cpu);
+  if(changed()){
+    buildInstances();const cpu=performance.now()-c0;
+    REN.render();drawOverlay();updateRing();
+    qualityTick(t,ftRaw,cpu);
+  }
   if(audioOn&&actx){
     const liveNow=mode==="live";let s=0;
     if(liveNow)for(let i=0;i<n;i++)s+=VX[i]*VX[i]+VY[i]*VY[i]+VZ[i]*VZ[i];
@@ -1867,7 +1905,15 @@ function doRandomize(){touch();genSeed(rand32());}
 function doMutate(){touch();mutate(0.25,Math.random);}
 function doEvolve(){touch();evo=!evo;rulesChanged();}
 function doPreset(p){touch();preset(p);}
-function doLoad(){const v=parseInt($("seedIn").value.trim(),36);if(!isNaN(v)){touch();genSeed(v);}}
+function doLoad(){
+  const s=$("seedIn").value.trim();if(/^custom$/i.test(s))return;   // the world's own label, not a seed
+  const m=/^(.*\w)-(\d+)$/.exec(s),v=parseInt(m?m[1]:s,36),d=rngs.k.d,k=m?+m[2]:0;   // 1f8bzg0-4: a seed and its number of species
+  if(isNaN(v))return;
+  if(k>=d.mn&&k<=d.mx&&k!==P.k){seed=v>>>0;applySlider(d,k);}   // onK builds a new world from the seed
+  else{touch();genSeed(v);}
+}
+// a seed as it is shown everywhere: the world's own rules depend on its number of species too
+const code=s=>s.toString(36)+"-"+P.k;
 function cyclePal(){pal=(pal+1)%pals.length;buildColors();buildMx(mxK,mxHue);buildFood();lifeKey=lifeListKey="";}
 $("bRand").onclick=doRandomize;
 $("bReset").onclick=respawn;
@@ -1933,6 +1979,10 @@ let hideT;function armHide(){clearTimeout(hideT);hideT=setTimeout(hideUI,15000);
 ["pointermove","pointerdown","input"].forEach(e=>$("ui").addEventListener(e,armHide));armHide();
 $("x").onclick=hideUI;
 $("tog").onclick=()=>{$("ui").classList.remove("hide");$("tog").style.display="none";armHide();};
+// A button clicked with the mouse lets go of the focus, so space keeps meaning pause and not
+// "press that button again". Keyboard presses (detail 0) keep it, for keyboard users.
+addEventListener("click",e=>{const b=e.target.closest("button");
+  if(b&&e.detail>0)b.blur();});
 
 // ---- boot ----
 if(COARSE)$("hint").innerHTML="drag to orbit &middot; tap a form to follow it &middot; drag it to tow &middot; pinch to dive &middot; rewind on the timeline";

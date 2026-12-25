@@ -264,17 +264,26 @@ function bind(unit,t){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTU
 function quad(){gl.drawArrays(gl.TRIANGLES,0,3);}
 function gauss(sig){const w=[];let s=0;for(let i=0;i<5;i++){const g=Math.exp(-i*i/(2*sig*sig));w.push(g);s+=i?2*g:g;}
   return w.map(x=>x/s);}
-const pUpd=prog(VQ,F_UPD),pShow=prog(VQ,F_SHOW),pCopy=prog(VQ,F_COPY),
-      pBlur1=prog(VQ,F_BLUR1),pComp=prog(VQ,F_COMP);
+let pUpd,pShow,pCopy,pBlur1,pComp;
+function mkProgs(){
+  pUpd=prog(VQ,F_UPD);pShow=prog(VQ,F_SHOW);pCopy=prog(VQ,F_COPY);
+  pBlur1=prog(VQ,F_BLUR1);pComp=prog(VQ,F_COMP);
+}
+mkProgs();
 
 // ---- resources ----
 let state=[],fboState=[],si=0,kern=null,nTaps=0,grad=null;
 let scene=null,fboScene=null,b4=[],b8=[],fboB4=[],fboB8=[],w4,h4,w8,h8;
-function mkState(){
-  state.forEach(t=>gl.deleteTexture(t));fboState.forEach(f=>gl.deleteFramebuffer(f));
-  state=[];fboState=[];
+function mkState(ow,oh){                 // a dish of ow x oh that was there is carried over 1:1, centred
+  const oldT=state,oldF=fboState;state=[];fboState=[];
   for(let i=0;i<2;i++){const t=mkTex(fw,fh,SFMT,gl.LINEAR,gl.REPEAT);state.push(t);fboState.push(mkFbo(t));}
-  spawn();
+  if(oldF.length){                       // never stretched: a creature only lives at its own size
+    const dx=Math.trunc((fw-ow)/2),dy=Math.trunc((fh-oh)/2);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,oldF[si]);gl.bindTexture(gl.TEXTURE_2D,state[si]);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D,0,Math.max(0,dx),Math.max(0,dy),Math.max(0,-dx),Math.max(0,-dy),Math.min(fw,ow),Math.min(fh,oh));
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  }else spawn();
+  oldT.forEach(t=>gl.deleteTexture(t));oldF.forEach(f=>gl.deleteFramebuffer(f));
 }
 // Orbium bicaudatus — the classic Lenia glider (Bert Chan; R13 T10 m.15 s.015 b[1])
 const ORB=[[0,0,0,0,0,0,0.1,0.14,0.1,0,0,0.03,0.03,0,0,0.3,0,0,0,0],[0,0,0,0,0,0.08,0.24,0.3,0.3,0.18,0.14,0.15,0.16,0.15,0.09,0.2,0,0,0,0],[0,0,0,0,0,0.15,0.34,0.44,0.46,0.38,0.18,0.14,0.11,0.13,0.19,0.18,0.45,0,0,0],[0,0,0,0,0.06,0.13,0.39,0.5,0.5,0.37,0.06,0,0,0,0.02,0.16,0.68,0,0,0],[0,0,0,0.11,0.17,0.17,0.33,0.4,0.38,0.28,0.14,0,0,0,0,0,0.18,0.42,0,0],[0,0,0.09,0.18,0.13,0.06,0.08,0.26,0.32,0.32,0.27,0,0,0,0,0,0,0.82,0,0],[0.27,0,0.16,0.12,0,0,0,0.25,0.38,0.44,0.45,0.34,0,0,0,0,0,0.22,0.17,0],[0,0.07,0.2,0.02,0,0,0,0.31,0.48,0.57,0.6,0.57,0,0,0,0,0,0,0.49,0],[0,0.59,0.19,0,0,0,0,0.2,0.57,0.69,0.76,0.76,0.49,0,0,0,0,0,0.36,0],[0,0.58,0.19,0,0,0,0,0,0.67,0.83,0.9,0.92,0.87,0.12,0,0,0,0,0.22,0.07],[0,0,0.46,0,0,0,0,0,0.7,0.93,1,1,1,0.61,0,0,0,0,0.18,0.11],[0,0,0.82,0,0,0,0,0,0.47,1,1,0.98,1,0.96,0.27,0,0,0,0.19,0.1],[0,0,0.46,0,0,0,0,0,0.25,1,1,0.84,0.92,0.97,0.54,0.14,0.04,0.1,0.21,0.05],[0,0,0,0.4,0,0,0,0,0.09,0.8,1,0.82,0.8,0.85,0.63,0.31,0.18,0.19,0.2,0.01],[0,0,0,0.36,0.1,0,0,0,0.05,0.54,0.86,0.79,0.74,0.72,0.6,0.39,0.28,0.24,0.13,0],[0,0,0,0.01,0.3,0.07,0,0,0.08,0.36,0.64,0.7,0.64,0.6,0.51,0.39,0.29,0.19,0.04,0],[0,0,0,0,0.1,0.24,0.14,0.1,0.15,0.29,0.45,0.53,0.52,0.46,0.4,0.31,0.21,0.08,0,0],[0,0,0,0,0,0.08,0.21,0.21,0.22,0.29,0.36,0.39,0.37,0.33,0.26,0.18,0.09,0,0,0],[0,0,0,0,0,0,0.03,0.13,0.19,0.22,0.24,0.24,0.23,0.18,0.13,0.05,0,0,0,0],[0,0,0,0,0,0,0,0,0.02,0.06,0.08,0.09,0.07,0.05,0.01,0,0,0,0,0]];
@@ -347,12 +356,22 @@ function mkScreen(){
 function resize(){
   W=Math.max(2,Math.round(innerWidth*DPR));H=Math.max(2,Math.round(innerHeight*DPR));
   cv.width=W;cv.height=H;
-  fw=Math.round(W/4);fh=Math.round(H/4);
+  const ow=fw,oh=fh;fw=Math.round(W/4);fh=Math.round(H/4);
   const sc=Math.min(1,420/Math.max(fw,fh));
   fw=Math.max(96,Math.round(fw*sc));fh=Math.max(72,Math.round(fh*sc));
-  mkState();mkScreen();
+  if(fw!==ow||fh!==oh)mkState(ow,oh);
+  mkScreen();dirty=true;
 }
 addEventListener("resize",resize);
+// The graphics chip may drop everything at any time (sleep, a driver update). The rule lives on the CPU:
+// build all of it again and seed the dish afresh.
+let glLost=false;
+cv.addEventListener("webglcontextlost",e=>{e.preventDefault();glLost=true;});
+cv.addEventListener("webglcontextrestored",()=>{
+  state=[];fboState=[];kern=grad=scene=fboScene=null;b4=[];b8=[];fboB4=[];fboB8=[];fw=fh=0;
+  gl.getExtension("EXT_color_buffer_float");gl.getExtension("OES_texture_float_linear");
+  mkProgs();resize();buildGrad();buildKernel();glLost=false;dirty=true;
+});
 
 // ---- palettes: multi-stop gradient textures ----
 const pals=[
@@ -380,6 +399,7 @@ let seed=0;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
   t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function showSeed(){$("seedIn").value=seed.toString(36);}
+function showCustom(){$("seedIn").value="custom";}   // this rule no longer comes from the seed
 function genSeed(s){seed=s>>>0;const r=mulberry32(seed||1);
   const mu=0.13+0.17*r(),sg=mu*(0.15+0.19*r());          // fertile band: sigma scales with mu
   const q=r(),nB2=q<0.55?1:q<0.85?2:3;B=[];              // mostly single-ring: bigger creatures
@@ -395,15 +415,15 @@ function mutate(amt){
   P.mu=Math.min(0.4,Math.max(0.05,P.mu+(Math.random()*2-1)*0.02*amt*4));
   P.sg=Math.min(0.09,Math.max(0.006,P.sg*(1+(Math.random()*2-1)*0.25*amt*4)));
   for(let i=1;i<B.length;i++)B[i]=Math.min(1,Math.max(0.1,B[i]+(Math.random()*2-1)*0.2*amt*4));
-  syncSlider("mu",P.mu);syncSlider("sg",P.sg);buildKernel();$("seedIn").value="custom";
+  syncSlider("mu",P.mu);syncSlider("sg",P.sg);buildKernel();showCustom();
 }
 
-// ---- sliders ----
+// ---- sliders (the seed sets the ones with gene:1) ----
 const defs=[
-  {k:"R",    t:"radius",mn:6,    mx:24,  st:1,    g:()=>P.R,    s:v=>{P.R=+v;buildKernel();},f:v=>v|0},
-  {k:"rings",t:"rings", mn:1,    mx:3,   st:1,    g:()=>P.rings,s:v=>{P.rings=+v;onRings();},f:v=>v|0},
-  {k:"mu",   t:"growth &mu;",mn:0.05,mx:0.4,st:0.002,g:()=>P.mu, s:v=>{P.mu=+v;},            f:v=>(+v).toFixed(3)},
-  {k:"sg",   t:"width &sigma;",mn:0.006,mx:0.09,st:0.001,g:()=>P.sg,s:v=>{P.sg=+v;},         f:v=>(+v).toFixed(3)},
+  {k:"R",    t:"radius",mn:6,    mx:24,  st:1,    g:()=>P.R,    s:v=>{P.R=+v;buildKernel();},f:v=>v|0,gene:1},
+  {k:"rings",t:"rings", mn:1,    mx:3,   st:1,    g:()=>P.rings,s:v=>{P.rings=+v;onRings();},f:v=>v|0,gene:1},
+  {k:"mu",   t:"growth &mu;",mn:0.05,mx:0.4,st:0.002,g:()=>P.mu, s:v=>{P.mu=+v;},            f:v=>(+v).toFixed(3),gene:1},
+  {k:"sg",   t:"width &sigma;",mn:0.006,mx:0.09,st:0.001,g:()=>P.sg,s:v=>{P.sg=+v;},         f:v=>(+v).toFixed(3),gene:1},
   {k:"dt",   t:"speed", mn:0.03, mx:0.3, st:0.01, g:()=>P.dt,   s:v=>{P.dt=+v;},             f:v=>(+v).toFixed(2)},
   {k:"glow", t:"glow",  mn:0,    mx:3,   st:0.05, g:()=>P.glow, s:v=>{P.glow=+v;},           f:v=>(+v).toFixed(2)}
 ];
@@ -413,15 +433,15 @@ defs.forEach(d=>{
   const nm=document.createElement("span");nm.innerHTML=d.t;
   const val=document.createElement("b");val.textContent=d.f(d.g());
   const inp=document.createElement("input");inp.type="range";inp.min=d.mn;inp.max=d.mx;inp.step=d.st;inp.value=d.g();
-  inp.addEventListener("input",()=>{d.s(inp.value);val.textContent=d.f(d.g());});
+  inp.addEventListener("input",()=>{d.s(inp.value);val.textContent=d.f(d.g());if(d.gene)showCustom();});
   lab.appendChild(nm);lab.appendChild(val);C.appendChild(lab);C.appendChild(inp);
   rngs[d.k]={inp,val,d};
 });
 function applySlider(d,v){d.s(""+v);const r=rngs[d.k];r.inp.value=v;r.val.textContent=d.f(d.g());}
 function syncSlider(k,v){const r=rngs[k];r.inp.value=v;r.val.textContent=r.d.f(v);}
 function randSettings(){["R","dt","glow"].forEach(k=>{const d=rngs[k].d;
-  applySlider(d,Math.round((d.mn+Math.random()*(d.mx-d.mn))/d.st)*d.st);});}
-function resetSettings(){B=[1];defs.forEach(d=>applySlider(d,DEF[d.k]));}
+  applySlider(d,Math.round((d.mn+Math.random()*(d.mx-d.mn))/d.st)*d.st);});showCustom();}
+function resetSettings(){B=[1];defs.forEach(d=>applySlider(d,DEF[d.k]));showCustom();}
 function onRings(){
   while(B.length<P.rings)B.push(0.4+Math.random()*0.6);
   B.length=P.rings;B[0]=1;buildKernel();
@@ -489,18 +509,16 @@ function render(){
   quad();
 }
 
-// ---- life signs: mass & activity, read back sparsely ----
-let rowBuf=null;
-function lifeSigns(){                    // 3 rows across the dish
-  if(!rowBuf||rowBuf.length<fw*4)rowBuf=new Float32Array(fw*4);
+// ---- life signs: mass & activity of the whole dish, read back twice a second ----
+let dishBuf=null;
+function lifeSigns(){
+  const n=fw*fh;if(!dishBuf||dishBuf.length!==n*4)dishBuf=new Float32Array(n*4);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fboState[si]);
-  let mass=0,act=0,n=0;
-  for(const fy of [0.25,0.5,0.75]){
-    gl.readPixels(0,Math.floor(fh*fy),fw,1,gl.RGBA,gl.FLOAT,rowBuf);
-    for(let i=0;i<fw;i++){mass+=rowBuf[i*4];act+=Math.abs(rowBuf[i*4+1])*rowBuf[i*4];n++;}
-  }
+  gl.readPixels(0,0,fw,fh,gl.RGBA,gl.FLOAT,dishBuf);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-  return {mass:mass/n,act:act/n};
+  let mass=0,act=0;const b=dishBuf;
+  for(let i=0;i<n*4;i+=4){mass+=b[i];act+=Math.abs(b[i+1])*b[i];}
+  return {mass,mean:mass/n,act:act/n};
 }
 
 // ---- audio: growth conducts a generative ambient piece ----
@@ -525,7 +543,7 @@ function note(L,now){
   const f=notes[(Math.random()*Math.max(3,(L*notes.length)|0))|0];
   const o=actx.createOscillator(),g=actx.createGain(),rel=2.5+Math.random()*2.5;
   o.type="sine";o.frequency.value=f;o.connect(g);g.connect(master);g.connect(send);
-  g.gain.linearRampToValueAtTime(0.11,now+0.03);
+  g.gain.setValueAtTime(0.0001,now);g.gain.linearRampToValueAtTime(0.11,now+0.03);   // from silence, or every note starts with a click
   g.gain.exponentialRampToValueAtTime(0.0008,now+0.03+rel);
   o.start(now);o.stop(now+rel+0.2);
 }
@@ -537,17 +555,26 @@ function audioToggle(){
   const b=$("bAud");b.classList.toggle("act",!!audioOn);b.innerHTML=audioOn?"&#128266; Audio":"&#128263; Audio";
 }
 
-// ---- loop ----
-const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,fr=0;
+// ---- loop: 60 steps a second, whatever the display's rate ----
+const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,sn=0,dirty=true;
+// Is a step due? As in Abyssus, the +0.3 keeps frames that come slightly unevenly at one step each. A GPU
+// that is late is never asked to catch up: the rest is dropped.
+let acc=0;
+function due(ft){acc+=ft*0.06;if(acc+0.3<1)return 0;acc=acc>=1.7?0:acc-1;return 1;}
+// a paused world is only drawn again when you do something that may change the picture
+const touched=()=>{if(P.paused)dirty=true;};
+["pointerdown","pointerup","pointercancel","input","click","keydown"].forEach(ev=>addEventListener(ev,touched));
+addEventListener("pointermove",e=>{if(e.buttons)touched();});
 function frame(t){
   requestAnimationFrame(frame);
-  const ft=t-last;last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
-  if(!P.paused){sim();if(evo&&++evc>110){evc=0;mutate(0.07);}}
-  render();
-  fr++;
-  if(fr%30===0&&!P.paused){
-    const {mass,act}=lifeSigns();
-    if(mass<0.004||mass>0.985)spawn();   // extinction or total saturation: reseed the dish
+  if(glLost)return;
+  const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
+  const s=due(ft);if(!s&&!dirty)return;   // nothing new to draw
+  if(s&&!P.paused){sim();if(evo&&++evc>110){evc=0;mutate(0.07);}}
+  const show=!P.paused||dirty;if(show)render();dirty=false;
+  if(s&&!P.paused&&++sn%30===0){
+    const {mass,mean,act}=lifeSigns();
+    if(mass<2||mean>0.985)spawn();       // extinct (one Orbium alone weighs about 74) or saturated: reseed the dish
     eSm+=(act-eSm)*0.3;ePk=Math.max(ePk*0.99,eSm,1e-6);
   }
   if(audioOn&&actx){
@@ -556,7 +583,7 @@ function frame(t){
     dGain.gain.setTargetAtTime(P.paused?0:0.045+0.05*L,now,0.3);
     if(!P.paused&&now-lastNote>noteGap){lastNote=now;note(L,now);noteGap=(2.3-1.8*L)*(0.6+0.8*Math.random());}
   }
-  hud.textContent=(fps|0)+" fps · "+fw+"×"+fh+" dish · μ "+P.mu.toFixed(3)+" σ "+P.sg.toFixed(3);
+  if(show)hud.textContent=(fps|0)+" fps · "+fw+"×"+fh+" dish · μ "+P.mu.toFixed(3)+" σ "+P.sg.toFixed(3);
 }
 
 // ---- controls wiring ----
@@ -575,10 +602,12 @@ function snap(){const a=document.createElement("a"),
   t=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19).replace(/[-:]/g,"").replace("T","-");
   a.download="lenia_"+($("seedIn").value||"shot")+"_"+t+".png";a.href=cv.toDataURL("image/png");a.click();}
 $("bSnap").onclick=snap;
-$("bSeed").onclick=()=>{const v=parseInt($("seedIn").value.trim(),36);if(!isNaN(v))genSeed(v);};
+$("bSeed").onclick=()=>{const s=$("seedIn").value.trim();if(/^(custom|orbium|coral|mitosis|storm)$/i.test(s))return;   // the world's own label, not a seed
+  const v=parseInt(s,36);if(!isNaN(v))genSeed(v);};
 $("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("bSeed").click();});
 addEventListener("keydown",e=>{
-  if(e.target.tagName==="INPUT")return;
+  if(e.target.tagName==="INPUT"&&e.target.type!=="range")return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
   const c=e.key.toLowerCase();
   if(c===" "){$("bPause").click();e.preventDefault();}
   else if(c==="r")randRule();else if(c==="m")mutate(0.25);
@@ -597,7 +626,7 @@ $("x").onclick=hideUI;
 $("tog").onclick=()=>{$("ui").classList.remove("hide");$("tog").style.display="none";armHide();};
 cv.addEventListener("pointerdown",e=>{mouse.down=true;mouse.x=e.clientX;mouse.y=e.clientY;$("hint").style.opacity=0;});
 cv.addEventListener("pointermove",e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
-addEventListener("pointerup",()=>{mouse.down=false;});
+["pointerup","pointercancel"].forEach(ev=>addEventListener(ev,()=>{mouse.down=false;}));
 
 // ---- boot ----
 try{

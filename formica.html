@@ -56,6 +56,8 @@
   #hud{position:fixed;right:13px;bottom:11px;font-size:11px;opacity:.45;text-align:right;pointer-events:none}
   #hint{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);font-size:12.5px;
     color:var(--g);opacity:.92;pointer-events:none;transition:opacity 1.4s;text-shadow:0 0 14px #000}
+  @media (max-width:760px){#hint{z-index:5;width:max-content;max-width:calc(100% - 24px);text-align:center;   /* over the panel */
+    background:rgba(18,11,7,.92);border-radius:9px;padding:6px 11px}}
   #about{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;
     padding:18px;background:rgba(4,3,2,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   #about.show{display:flex}
@@ -192,13 +194,42 @@ function allocField(){
   imgData=octx.createImageData(fw,fh);
 }
 let booted=false;
+// ---- sharpness ----
+// The canvas has the display's own resolution, up to two pixels per css pixel. W and H stay css pixels, because
+// the physics goes by them. When frames come too slowly, one pixel per css pixel is tried: if that clearly
+// helps it stays so until the window changes, otherwise it was not the drawing and the sharp picture is back.
+let DPR=1,sharp=true,judged=false,qT=0,qN=0,qF=0;
+function sizeCanvas(){
+  DPR=sharp?Math.max(1,Math.min(2,window.devicePixelRatio||1)):1;
+  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+"px";cv.style.height=H+"px";
+  ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);dirty=true;qT=-1500;qN=0;   // judge once 1.5 s of frames have settled
+}
+function setSharp(v){   // the picture on screen comes along
+  const c=document.createElement("canvas");c.width=cv.width;c.height=cv.height;c.getContext("2d").drawImage(cv,0,0);
+  sharp=v;sizeCanvas();ctx.drawImage(c,0,0,W,H);
+}
+function judge(ft){   // the time between two frames of a running world
+  if(judged||(qT+=ft)<=0)return;
+  qN++;if(qT<2000)return;
+  const f=1000*qN/qT;qT=qN=0;
+  if(!sharp){judged=true;if(f<1.12*qF)setSharp(true);}
+  else if(DPR>1&&f<48){qF=f;setSharp(false);}
+}
+// a scent field stretched along to the new size (the nearest cell; the next steps smooth it)
+function stretch(f,ow,oh){const g=new Float32Array(fw*fh);
+  for(let y=0;y<fh;y++){const row=((y+0.5)*oh/fh|0)*ow;for(let x=0;x<fw;x++)g[y*fw+x]=f[row+((x+0.5)*ow/fw|0)];}
+  return g;}
 function resize(){
-  W=cv.width=innerWidth;H=cv.height=innerHeight;
-  const scale=Math.min(1,330/Math.max(W,H));
+  W=innerWidth;H=innerHeight;sharp=true;judged=false;sizeCanvas();
+  const scale=Math.min(1,330/Math.max(W,H)),ow=fw,oh=fh,oldH=homeF,oldF=foodF;
   fw=Math.max(16,Math.round(W*scale));fh=Math.max(16,Math.round(H*scale));
+  if(fw===ow&&fh===oh)return;
   allocField();
-  genWorld(booted?seed:(Math.random()*4294967296)>>>0);
-  spawn();booted=true;
+  if(!booted){genWorld((Math.random()*4294967296)>>>0);spawn();booted=true;return;}
+  const sx=fw/ow,sy=fh/oh;                   // the whole colony moves along with the window
+  homeF=stretch(oldH,ow,oh);foodF=stretch(oldF,ow,oh);
+  for(let i=0;i<n;i++){ax[i]*=sx;ay[i]*=sy;}
+  nest={x:nest.x*sx,y:nest.y*sy};for(const p of piles){p.x*=sx;p.y*=sy;}
 }
 addEventListener("resize",resize);
 
@@ -322,11 +353,11 @@ function step(){
   }
   carryN=carry;agit=n?carry/n:0;
 }
-function blurDecay(f){
+function blurDecay(f){   // walls all around: at the edge a cell counts itself, or scent would leak to the far side
   const dec=P.decay,dif=P.diffuse,od=1-dif,T=0.3333333;
   for(let y=0;y<fh;y++){const row=y*fw;
-    for(let x=0;x<fw;x++){const l=x===0?fw-1:x-1,r=x===fw-1?0:x+1;tmp[row+x]=(f[row+l]+f[row+x]+f[row+r])*T;}}
-  for(let y=0;y<fh;y++){const up=(y===0?fh-1:y-1)*fw,dn=(y===fh-1?0:y+1)*fw,row=y*fw;
+    for(let x=0;x<fw;x++){const l=x===0?0:x-1,r=x===fw-1?x:x+1;tmp[row+x]=(f[row+l]+f[row+x]+f[row+r])*T;}}
+  for(let y=0;y<fh;y++){const up=(y===0?0:y-1)*fw,dn=(y===fh-1?y:y+1)*fw,row=y*fw;
     for(let x=0;x<fw;x++){const bv=(tmp[up+x]+tmp[row+x]+tmp[dn+x])*T;f[row+x]=(f[row+x]*od+bv*dif)*dec;}}
 }
 function diffuse(){blurDecay(homeF);blurDecay(foodF);}
@@ -337,8 +368,10 @@ function addFood(fx,fy,amt){
   if(piles.length<120)piles.push({x:fx,y:fy,a:amt});
 }
 function scatterFood(){const c=6+(Math.random()*4|0);
-  for(let i=0;i<c;i++){const a=Math.random()*TAU,rr=fw*(0.20+Math.random()*0.24);
-    addFood(nest.x+Math.cos(a)*rr,nest.y+Math.sin(a)*rr,180+(Math.random()*220|0));}}
+  for(let i=0;i<c;i++){let fx,fy;
+    do{const a=Math.random()*TAU,rr=0.20+Math.random()*0.24;   // as wide and as high as the floor allows
+      fx=nest.x+Math.cos(a)*rr*fw;fy=nest.y+Math.sin(a)*rr*fh;}while(fx<2||fx>fw-2||fy<2||fy>fh-2);
+    addFood(fx,fy,180+(Math.random()*220|0));}}
 let autofeed=0,afc=0;
 function applyMouse(){
   if(!mouse.down||mouse.mode!==1)return;
@@ -346,15 +379,17 @@ function applyMouse(){
 }
 
 // ---- render ----
-function draw(){
-  const data=imgData.data,gain=P.gain,tot=fw*fh,pa=palettes[pal];
+// 255·(1−e^−v) for v from 0 to 8 in steps of 1/512: three lookups per pixel instead of three exponentials
+const TONE=Uint8ClampedArray.from({length:4097},(_,i)=>255*(1-Math.exp(-i/512)));
+function draw(s){   // s: the number of steps since the last picture
+  const data=imgData.data,g5=P.gain*512,tot=fw*fh,pa=palettes[pal];
   const h0=pa.hC[0],h1=pa.hC[1],h2=pa.hC[2],f0=pa.fC[0],f1=pa.fC[1],f2=pa.fC[2];
   for(let p=0;p<tot;p++){
     const hv=homeF[p],fv=foodF[p];
-    const r=h0*hv+f0*fv,g=h1*hv+f1*fv,b=h2*hv+f2*fv,o=p<<2;
-    data[o]  =255*(1-Math.exp(-r*gain));
-    data[o+1]=255*(1-Math.exp(-g*gain));
-    data[o+2]=255*(1-Math.exp(-b*gain));
+    const r=(h0*hv+f0*fv)*g5,g=(h1*hv+f1*fv)*g5,b=(h2*hv+f2*fv)*g5,o=p<<2;
+    data[o]  =TONE[r<4096?r|0:4096];
+    data[o+1]=TONE[g<4096?g|0:4096];
+    data[o+2]=TONE[b<4096?b|0:4096];
     data[o+3]=255;
   }
   octx.putImageData(imgData,0,0);
@@ -385,7 +420,7 @@ function draw(){
   ctx.stroke();
   // cursor
   const tc=mouse.mode>0?"255,210,120":"150,200,255";
-  for(let i=trail.length-1;i>=0;i--){const q=trail[i];q.l-=0.012;if(q.l<=0){trail.splice(i,1);continue;}
+  for(let i=trail.length-1;i>=0;i--){const q=trail[i];q.l-=0.012*s;if(q.l<=0){trail.splice(i,1);continue;}
     ctx.fillStyle="rgba("+tc+","+(q.l*0.5).toFixed(3)+")";
     ctx.beginPath();ctx.arc(q.x,q.y,5+16*q.l,0,TAU);ctx.fill();}
 }
@@ -412,7 +447,7 @@ function note(L,now){
   const f=notes[(Math.random()*Math.max(3,(L*notes.length)|0))|0];
   const o=actx.createOscillator(),g=actx.createGain(),rel=2.5+Math.random()*2.5;
   o.type="sine";o.frequency.value=f;o.connect(g);g.connect(master);g.connect(send);
-  g.gain.linearRampToValueAtTime(0.11,now+0.03);
+  g.gain.setValueAtTime(0.0001,now);g.gain.linearRampToValueAtTime(0.11,now+0.03);   // from silence, or every note starts with a click
   g.gain.exponentialRampToValueAtTime(0.0008,now+0.03+rel);
   o.start(now);o.stop(now+rel+0.2);
 }
@@ -424,17 +459,36 @@ function audioToggle(){
   const b=$("bAud");b.classList.toggle("act",!!audioOn);b.innerHTML=audioOn?"&#128266; Audio":"&#128263; Audio";
 }
 
-// ---- loop ----
-const hud=$("hud");let last=performance.now(),fps=60,clean=0;
+// ---- loop: 60 steps a second, whatever the display's rate ----
+const hud=$("hud");let last=performance.now(),fps=60,clean=0,dirty=true;
+// How many steps are due, as in Abyssus. The +0.3 keeps frames that come slightly unevenly at one step each.
+// A slow device catches up at most one step, and only if two steps and the drawing fit well within the
+// time this display gives a frame (gap); every now and then it tries without, in case that has changed.
+let acc=0,gap=0,prev=0,twos=0,stepMs=0,drawMs=0;
+function due(ft){
+  if(prev<2)gap=!gap||ft<gap?ft:gap+(ft-gap)*0.1;
+  acc+=ft*0.06;let s=Math.floor(acc+0.3);
+  if(s>1)s=2*stepMs+drawMs<0.7*gap&&++twos%100?2:1;
+  acc-=s;if(acc>2||acc<-0.5)acc=0;
+  return prev=s;
+}
+// a paused world is only drawn again when you do something that may change the picture
+const touched=()=>{if(P.paused)dirty=true;};
+["pointerdown","pointerup","pointercancel","input","click","keydown"].forEach(ev=>addEventListener(ev,touched));
+addEventListener("pointermove",e=>{if(e.buttons)touched();});
 function frame(t){
   requestAnimationFrame(frame);
-  const ft=t-last;last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
-  if(!P.paused){
+  const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
+  if(!P.paused)judge(ft);
+  const s=due(ft);if(!s&&!dirty)return;   // nothing new to draw
+  const c0=performance.now();
+  if(!P.paused)for(let i=0;i<s;i++){
     applyMouse();step();diffuse();
     if(autofeed&&++afc>140){afc=0;addFood(fw*(0.1+0.8*Math.random()),fh*(0.1+0.8*Math.random()),150);}
     if(++clean>60){clean=0;if(piles.length)piles=piles.filter(p=>p.a>0);}
   }
-  draw();
+  const c1=performance.now();
+  const show=!P.paused||dirty||trail.length>0;if(show)draw(s);dirty=false;
   if(audioOn&&actx){
     eSm+=(agit-eSm)*0.1;ePk=Math.max(ePk*0.995,eSm,1e-6);
     const L=Math.min(1,eSm/ePk),now=actx.currentTime;
@@ -442,16 +496,19 @@ function frame(t){
     dGain.gain.setTargetAtTime(P.paused?0:0.045+0.05*L,now,0.3);
     if(!P.paused&&now-lastNote>noteGap){lastNote=now;note(L,now);noteGap=(2.3-1.8*L)*(0.6+0.8*Math.random());}
   }
-  hud.textContent=(fps|0)+" fps · "+n+" ants · "+collected+" food";
-  $("stat").innerHTML="<b>"+collected+"</b> delivered &middot; <b>"+carryN+"</b> carrying &middot; <b>"+piles.length+"</b> piles";
+  if(show){hud.textContent=(fps|0)+" fps · "+n+" ants · "+collected+" food";
+  $("stat").innerHTML="<b>"+collected+"</b> delivered &middot; <b>"+carryN+"</b> carrying &middot; <b>"+piles.length+"</b> piles";}
+  if(s&&!P.paused){stepMs+=((c1-c0)/s-stepMs)*0.1;drawMs+=(performance.now()-c1-drawMs)*0.1;}
 }
 
 // ---- controls wiring ----
+// the hint line: shown again whenever it has something new to say, then it fades
+let hintT;function hint(s){const h=$("hint");if(s)h.textContent=s;h.style.opacity="";clearTimeout(hintT);hintT=setTimeout(()=>h.style.opacity=0,6000);}
 $("bRand").onclick=()=>randWorld();
 $("bReset").onclick=()=>spawn();
 $("bPause").onclick=function(){P.paused^=1;this.innerHTML=P.paused?"&#9654; Play":"&#10073;&#10073; Pause";};
 $("bMouse").onclick=function(){mouse.mode^=1;this.innerHTML=mouse.mode?"&#127830; Feed":"&#127968; Nest";
-  $("hint").textContent=mouse.mode?"drag on the floor to drop food":"click to move the nest";};
+  hint(mouse.mode?"drag on the floor to drop food":"click to move the nest");};
 document.querySelectorAll(".pre button").forEach(b=>b.onclick=()=>preset(b.dataset.p));
 $("bMut").onclick=()=>scatterFood();
 $("bEvo").onclick=function(){autofeed^=1;this.classList.toggle("act",!!autofeed);};
@@ -466,7 +523,8 @@ $("bSnap").onclick=snap;
 $("bSeed").onclick=()=>{const v=parseInt($("seedIn").value.trim(),36);if(!isNaN(v)){genWorld(v);spawn();}};
 $("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("bSeed").click();});
 addEventListener("keydown",e=>{
-  if(e.target.tagName==="INPUT")return;
+  if(e.target.tagName==="INPUT"&&e.target.type!=="range")return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
   const c=e.key.toLowerCase();
   if(c===" "){$("bPause").click();e.preventDefault();}
   else if(c==="r")randWorld();else if(c==="m")scatterFood();
@@ -491,7 +549,7 @@ addEventListener("pointercancel",()=>{mouse.down=false;});
 
 // ---- boot ----
 resize();buildLegend();
-setTimeout(()=>$("hint").style.opacity=0,6000);
+hint();
 requestAnimationFrame(frame);
 </script>
 </body>

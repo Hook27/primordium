@@ -107,7 +107,7 @@
     <button id="bDef" title="Reset all nine sliders back to their default starting values.">&#8634; Defaults</button>
     <button id="bSnap" style="grid-column:1/3" title="Save the current frame as a PNG image (just the artwork, no panel). Key S.">&#128247; Save PNG</button>
   </div>
-  <div class="seed">seed <input id="seedIn" spellcheck="false" title="copy or type a seed, then Load"><button id="bSeed">Load</button></div>
+  <div class="seed">seed <input id="seedIn" spellcheck="false" title="copy or type a seed, then Load; the number after the dash is the number of strains"><button id="bSeed">Load</button></div>
   <div class="lbl" style="margin-top:9px">keys &middot; space r m e p a n h</div>
   <div class="lbl">scent matrix &middot; drag cells &updownarrow;</div>
   <div id="mx"></div>
@@ -185,11 +185,18 @@ function allocField(){
   off=document.createElement("canvas");off.width=fw;off.height=fh;octx=off.getContext("2d");
   imgData=octx.createImageData(fw,fh);
 }
+// a scent field stretched along to the new size (the nearest cell; the next steps smooth it)
+function stretch(f,ow,oh){const g=new Float32Array(fw*fh);
+  for(let y=0;y<fh;y++){const row=((y+0.5)*oh/fh|0)*ow;for(let x=0;x<fw;x++)g[y*fw+x]=f[row+((x+0.5)*ow/fw|0)];}
+  return g;}
 function resize(){
-  W=cv.width=innerWidth;H=cv.height=innerHeight;
-  const scale=Math.min(1,340/Math.max(W,H));
+  W=cv.width=innerWidth;H=cv.height=innerHeight;dirty=true;
+  const scale=Math.min(1,340/Math.max(W,H)),ow=fw,oh=fh,old=field;
   fw=Math.max(16,Math.round(W*scale));fh=Math.max(16,Math.round(H*scale));
-  allocField();spawn();
+  if(fw===ow&&fh===oh)return;
+  allocField();if(!n){spawn();return;}
+  field=old.map(f=>stretch(f,ow,oh));        // the culture grows or shrinks along with the window
+  for(let i=0;i<n;i++){ax[i]*=fw/ow;ay[i]*=fh/oh;}
 }
 addEventListener("resize",resize);
 
@@ -217,7 +224,8 @@ function buildColors(){
 let seed=0;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
   t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-function showSeed(){$("seedIn").value=seed.toString(36);}
+function showSeed(){$("seedIn").value=seed.toString(36)+"-"+P.k;}   // the rules depend on the number of strains too
+function showCustom(){$("seedIn").value="custom";}   // these rules no longer come from the seed
 function genSeed(s){seed=s>>>0;const r=mulberry32(seed||1);
   for(let i=0;i<P.k;i++)for(let j=0;j<P.k;j++){
     let v=r()*2-1;if(i===j)v=0.35+0.6*r();   // bias self-attraction so networks form
@@ -225,7 +233,7 @@ function genSeed(s){seed=s>>>0;const r=mulberry32(seed||1);
   buildMx();showSeed();}
 function randMat(){genSeed((Math.random()*4294967296)>>>0);}
 function mutate(amt){for(let i=0,L=P.k*P.k;i<L;i++){let v=mat[i]+(Math.random()*2-1)*amt;
-  mat[i]=v<-1?-1:v>1?1:v;}buildMx();$("seedIn").value="custom";}
+  mat[i]=v<-1?-1:v>1?1:v;}buildMx();showCustom();}
 
 // ---- scent matrix editor ----
 const mx=$("mx");
@@ -253,9 +261,10 @@ mx.addEventListener("pointerdown",e=>{
 mx.addEventListener("pointermove",e=>{
   if(!drag)return;
   let v=drag.v-(e.clientY-drag.y)/120;v=v<-1?-1:v>1?1:v;
-  mat[drag.i*P.k+drag.j]=v;colorCell(drag.d);
+  if(v===mat[drag.i*P.k+drag.j])return;
+  mat[drag.i*P.k+drag.j]=v;colorCell(drag.d);showCustom();
 });
-addEventListener("pointerup",()=>{drag=null;mouse.down=false;});
+["pointerup","pointercancel"].forEach(ev=>addEventListener(ev,()=>{drag=null;mouse.down=false;}));
 
 // ---- sliders (generated) ----
 const defs=[
@@ -363,22 +372,24 @@ function applyMouse(){
 }
 
 // ---- render ----
-function draw(){
-  const data=imgData.data,K=P.k,gain=P.gain,tot=fw*fh;
+// 255·(1−e^−v) for v from 0 to 8 in steps of 1/512: three lookups per pixel instead of three exponentials
+const TONE=Uint8ClampedArray.from({length:4097},(_,i)=>255*(1-Math.exp(-i/512)));
+function draw(s){   // s: the number of steps since the last picture
+  const data=imgData.data,K=P.k,g5=P.gain*512,tot=fw*fh;
   for(let p=0;p<tot;p++){
     let r=0,g=0,b=0;
     for(let j=0;j<K;j++){const v=field[j][p];if(v>0){r+=cr[j]*v;g+=cg[j]*v;b+=cb[j]*v;}}
-    const o=p<<2;
-    data[o]  =255*(1-Math.exp(-r*gain));
-    data[o+1]=255*(1-Math.exp(-g*gain));
-    data[o+2]=255*(1-Math.exp(-b*gain));
+    const o=p<<2;r*=g5;g*=g5;b*=g5;
+    data[o]  =TONE[r<4096?r|0:4096];
+    data[o+1]=TONE[g<4096?g|0:4096];
+    data[o+2]=TONE[b<4096?b|0:4096];
     data[o+3]=255;
   }
   octx.putImageData(imgData,0,0);
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   ctx.drawImage(off,0,0,fw,fh,0,0,W,H);
   const TAU=6.2832,tc=mouse.mode>0?"255,210,120":"120,200,255";
-  for(let i=trail.length-1;i>=0;i--){const q=trail[i];q.l-=0.012;
+  for(let i=trail.length-1;i>=0;i--){const q=trail[i];q.l-=0.012*s;
     if(q.l<=0){trail.splice(i,1);continue;}
     ctx.fillStyle="rgba("+tc+","+(q.l*0.5).toFixed(3)+")";
     ctx.beginPath();ctx.arc(q.x,q.y,5+16*q.l,0,TAU);ctx.fill();}
@@ -406,7 +417,7 @@ function note(L,now){
   const f=notes[(Math.random()*Math.max(3,(L*notes.length)|0))|0];
   const o=actx.createOscillator(),g=actx.createGain(),rel=2.5+Math.random()*2.5;
   o.type="sine";o.frequency.value=f;o.connect(g);g.connect(master);g.connect(send);
-  g.gain.linearRampToValueAtTime(0.11,now+0.03);
+  g.gain.setValueAtTime(0.0001,now);g.gain.linearRampToValueAtTime(0.11,now+0.03);   // from silence, or every note starts with a click
   g.gain.exponentialRampToValueAtTime(0.0008,now+0.03+rel);
   o.start(now);o.stop(now+rel+0.2);
 }
@@ -418,13 +429,31 @@ function audioToggle(){
   const b=$("bAud");b.classList.toggle("act",!!audioOn);b.innerHTML=audioOn?"&#128266; Audio":"&#128263; Audio";
 }
 
-// ---- loop ----
-const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0;
+// ---- loop: 60 steps a second, whatever the display's rate ----
+const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,dirty=true;
+// How many steps are due, as in Abyssus. The +0.3 keeps frames that come slightly unevenly at one step each.
+// A slow device catches up at most one step, and only if two steps and the drawing fit well within the
+// time this display gives a frame (gap); every now and then it tries without, in case that has changed.
+let acc=0,gap=0,prev=0,twos=0,stepMs=0,drawMs=0;
+function due(ft){
+  if(prev<2)gap=!gap||ft<gap?ft:gap+(ft-gap)*0.1;
+  acc+=ft*0.06;let s=Math.floor(acc+0.3);
+  if(s>1)s=2*stepMs+drawMs<0.7*gap&&++twos%100?2:1;
+  acc-=s;if(acc>2||acc<-0.5)acc=0;
+  return prev=s;
+}
+// a paused world is only drawn again when you do something that may change the picture
+const touched=()=>{if(P.paused)dirty=true;};
+["pointerdown","pointerup","pointercancel","input","click","keydown"].forEach(ev=>addEventListener(ev,touched));
+addEventListener("pointermove",e=>{if(e.buttons)touched();});
 function frame(t){
   requestAnimationFrame(frame);
-  const ft=t-last;last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
-  if(!P.paused){applyMouse();step();diffuse();if(evo&&++evc>70){evc=0;mutate(0.06);}}
-  draw();
+  const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
+  const s=due(ft);if(!s&&!dirty)return;   // nothing new to draw
+  const c0=performance.now();
+  if(!P.paused)for(let i=0;i<s;i++){applyMouse();step();diffuse();if(evo&&++evc>70){evc=0;mutate(0.06);}}
+  const c1=performance.now();
+  const show=!P.paused||dirty||trail.length>0;if(show)draw(s);dirty=false;
   if(audioOn&&actx){
     eSm+=(agit-eSm)*0.1;ePk=Math.max(ePk*0.995,eSm,1e-6);
     const L=Math.min(1,eSm/ePk),now=actx.currentTime;
@@ -432,7 +461,8 @@ function frame(t){
     dGain.gain.setTargetAtTime(P.paused?0:0.045+0.05*L,now,0.3);
     if(!P.paused&&now-lastNote>noteGap){lastNote=now;note(L,now);noteGap=(2.3-1.8*L)*(0.6+0.8*Math.random());}
   }
-  hud.textContent=(fps|0)+" fps · "+n+" agents · "+P.k+" strains";
+  if(show)hud.textContent=(fps|0)+" fps · "+n+" agents · "+P.k+" strains";
+  if(s&&!P.paused){stepMs+=((c1-c0)/s-stepMs)*0.1;drawMs+=(performance.now()-c1-drawMs)*0.1;}
 }
 
 // ---- controls wiring ----
@@ -451,10 +481,15 @@ function snap(){const a=document.createElement("a"),
   t=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19).replace(/[-:]/g,"").replace("T","-");
   a.download="mycelia_"+($("seedIn").value||"shot").replace(/[^\w.-]/g,"_")+"_"+t+".png";a.href=cv.toDataURL("image/png");a.click();}
 $("bSnap").onclick=snap;
-$("bSeed").onclick=()=>{const v=parseInt($("seedIn").value.trim(),36);if(!isNaN(v))genSeed(v);};
+$("bSeed").onclick=()=>{const s=$("seedIn").value.trim();if(/^(custom|preset:.*)$/i.test(s))return;   // the world's own label, not a seed
+  const m=/^(.*\w)-(\d+)$/.exec(s),v=parseInt(m?m[1]:s,36),d=rngs.k.d,k=m?+m[2]:0;   // 1f8bzg0-4: a seed and its number of species
+  if(isNaN(v))return;
+  if(k>=d.mn&&k<=d.mx&&k!==P.k){seed=v>>>0;applySlider(d,k);}   // onK rolls the rules from the seed
+  else genSeed(v);};
 $("seedIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("bSeed").click();});
 addEventListener("keydown",e=>{
-  if(e.target.tagName==="INPUT")return;
+  if(e.target.tagName==="INPUT"&&e.target.type!=="range")return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
   const c=e.key.toLowerCase();
   if(c===" "){$("bPause").click();e.preventDefault();}
   else if(c==="r")randMat();else if(c==="m")mutate(0.22);
