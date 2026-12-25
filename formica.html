@@ -451,6 +451,10 @@ function due(ft){
   acc-=s;if(acc>2||acc<-0.5)acc=0;
   return prev=s;
 }
+// a paused world is only drawn again when you do something that may change the picture
+const touched=()=>{if(P.paused)dirty=true;};
+["pointerdown","pointerup","pointercancel","input","click","keydown"].forEach(ev=>addEventListener(ev,touched));
+addEventListener("pointermove",e=>{if(e.buttons)touched();});
 function frame(t){
   requestAnimationFrame(frame);
   const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
@@ -462,7 +466,7 @@ function frame(t){
     if(++clean>60){clean=0;if(piles.length)piles=piles.filter(p=>p.a>0);}
   }
   const c1=performance.now();
-  draw(s);dirty=false;
+  const show=!P.paused||dirty||trail.length>0;if(show)draw(s);dirty=false;
   if(audioOn&&actx){
     eSm+=(agit-eSm)*0.1;ePk=Math.max(ePk*0.995,eSm,1e-6);
     const L=Math.min(1,eSm/ePk),now=actx.currentTime;
@@ -470,9 +474,9 @@ function frame(t){
     dGain.gain.setTargetAtTime(P.paused?0:0.045+0.05*L,now,0.3);
     if(!P.paused&&now-lastNote>noteGap){lastNote=now;note(L,now);noteGap=(2.3-1.8*L)*(0.6+0.8*Math.random());}
   }
-  hud.textContent=(fps|0)+" fps · "+n+" ants · "+collected+" food";
-  $("stat").innerHTML="<b>"+collected+"</b> delivered &middot; <b>"+carryN+"</b> carrying &middot; <b>"+piles.length+"</b> piles";
-  if(s&&!P.paused)stepMs+=((c1-c0)/s-stepMs)*0.1;drawMs+=(performance.now()-c1-drawMs)*0.1;
+  if(show){hud.textContent=(fps|0)+" fps · "+n+" ants · "+collected+" food";
+  $("stat").innerHTML="<b>"+collected+"</b> delivered &middot; <b>"+carryN+"</b> carrying &middot; <b>"+piles.length+"</b> piles";}
+  if(s&&!P.paused){stepMs+=((c1-c0)/s-stepMs)*0.1;drawMs+=(performance.now()-c1-drawMs)*0.1;}
 }
 
 // ---- controls wiring ----

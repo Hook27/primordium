@@ -254,9 +254,9 @@ void main(){
   o=vec4(p,vel);}`;
 const V_PTS=`#version 300 es
 precision highp float;uniform sampler2D uState;uniform int uTexW,uK;uniform vec2 uWorld;
-uniform float uPt;uniform vec3 uCol[8];flat out vec3 c;
+uniform float uPt,uAgo;uniform vec3 uCol[8];flat out vec3 c;   // uAgo: how long ago, along the velocity
 void main(){int i=gl_VertexID;vec4 s=texelFetch(uState,ivec2(i%uTexW,i/uTexW),0);
-vec2 uv=s.xy/uWorld;gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.);
+vec2 uv=mod(s.xy-s.zw*uAgo,uWorld)/uWorld;gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.);
 gl_PointSize=uPt;c=uCol[i-(i/uK)*uK];}`;
 const F_PTS=`#version 300 es
 precision mediump float;flat in vec3 c;uniform float uB;out vec4 o;
@@ -322,7 +322,7 @@ function mkState(){
   spawn();
 }
 function spawn(){
-  const m=texW*texH,d=new Float32Array(m*4);   // the ones shed by adapt() too: they may still come back
+  again();const m=texW*texH,d=new Float32Array(m*4);   // the ones shed by adapt() too: they may still come back
   for(let i=0;i<m;i++){d[i*4]=Math.random()*W;d[i*4+1]=Math.random()*H;}
   gl.bindTexture(gl.TEXTURE_2D,state[si]);
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,texW,texH,gl.RGBA,gl.FLOAT,d);
@@ -350,7 +350,7 @@ function mkScreen(){
 function resize(){
   W=Math.max(2,Math.round(innerWidth*DPR));H=Math.max(2,Math.round(innerHeight*DPR));
   cv.width=W;cv.height=H;
-  mkFields();mkScreen();dirty=true;
+  mkFields();mkScreen();stale=dirty=true;
 }
 addEventListener("resize",resize);
 // The graphics chip may drop everything at any time (sleep, a driver update). The rules live on the CPU:
@@ -374,7 +374,7 @@ let pal=0;
 function hsl2rgb(h,s,l){s/=100;l/=100;const a=s*Math.min(l,1-l),
   f=n=>{const q=(n+h/30)%12;return l-a*Math.max(-1,Math.min(q-3,9-q,1));};
   return [f(0),f(8),f(4)];}
-function buildColors(){colsCss=[];colsRgb.fill(0);
+function buildColors(){colsCss=[];colsRgb.fill(0);again();
   for(let i=0;i<P.k;i++){const[h,s,l]=pals[pal](i,P.k);
     colsCss.push(`hsl(${h|0},${s|0}%,${l|0}%)`);
     const[r,g,b]=hsl2rgb(h,s,l);colsRgb[i*3]=r;colsRgb[i*3+1]=g;colsRgb[i*3+2]=b;}}
@@ -441,11 +441,11 @@ defs.forEach(d=>{
   const nm=document.createElement("span");nm.textContent=d.t;
   const val=document.createElement("b");val.textContent=d.f(d.g());
   const inp=document.createElement("input");inp.type="range";inp.min=d.mn;inp.max=d.mx;inp.step=d.st;inp.value=d.g();
-  inp.addEventListener("input",()=>{d.s(inp.value);val.textContent=d.f(d.g());});
+  inp.addEventListener("input",()=>{d.s(inp.value);val.textContent=d.f(d.g());if(d.k!=="glow")again();});
   lab.appendChild(nm);lab.appendChild(val);C.appendChild(lab);C.appendChild(inp);
   rngs[d.k]={inp,val,d};
 });
-function applySlider(d,v){d.s(""+v);const r=rngs[d.k];r.inp.value=v;r.val.textContent=d.f(d.g());}
+function applySlider(d,v){again();d.s(""+v);const r=rngs[d.k];r.inp.value=v;r.val.textContent=d.f(d.g());}
 function randSettings(){["rN","force","fhl","core","dt","fade"].forEach(k=>{const d=rngs[k].d;
   applySlider(d,Math.round((d.mn+Math.random()*(d.mx-d.mn))/d.st)*d.st);});}
 function resetSettings(){defs.forEach(d=>applySlider(d,DEF[d.k]));}
@@ -523,12 +523,21 @@ function sim(){
   quad();
   si=dst;
 }
-function render(){
+// After a step the trails fade and the particles leave their light in them. A paused world keeps the trails it
+// had and only the picture is made again (the mouse, the glow), until they are stale (the palette, a slider,
+// the window): then they are built up anew, along the velocities.
+let stale=true;
+const again=()=>{if(P.paused)stale=dirty=true;};
+function render(step){
+  if(step||stale)light(P.paused);
+  stale=false;compose();
+}
+function light(anew){
   const dst=1^ti;
   // trail fade + fresh particles
   gl.bindFramebuffer(gl.FRAMEBUFFER,fboTrail[dst]);gl.viewport(0,0,W,H);
   gl.useProgram(pCopy);gl.uniform1i(U(pCopy,"uT"),0);bind(0,trail[ti]);
-  gl.uniform1f(U(pCopy,"uF"),1-P.fade);quad();
+  gl.uniform1f(U(pCopy,"uF"),anew?0:1-P.fade);quad();
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   gl.useProgram(pPts);
   gl.uniform1i(U(pPts,"uState"),0);bind(0,state[si]);
@@ -536,10 +545,14 @@ function render(){
   gl.uniform2f(U(pPts,"uWorld"),W,H);
   gl.uniform1f(U(pPts,"uPt"),Math.max(1.4,1.9*DPR));
   gl.uniform3fv(U(pPts,"uCol"),colsRgb);
-  gl.uniform1f(U(pPts,"uB"),Math.min(3,Math.max(.05,W*H*Math.max(P.fade,.08)/(P.n*22))));
-  gl.drawArrays(gl.POINTS,0,P.n);
+  const b=Math.min(3,Math.max(.05,W*H*Math.max(P.fade,.08)/(P.n*22)));
+  for(let j=anew?24:0;j>=0;j--){const a=Math.pow(1-P.fade,j);if(a<0.03)continue;   // j steps ago, faded j times
+    gl.uniform1f(U(pPts,"uB"),b*a);gl.uniform1f(U(pPts,"uAgo"),j*P.dt);
+    gl.drawArrays(gl.POINTS,0,P.n);}
   gl.disable(gl.BLEND);
   ti=dst;
+}
+function compose(){
   // bloom pyramid
   gl.useProgram(pCopy);gl.uniform1f(U(pCopy,"uF"),1);gl.uniform1i(U(pCopy,"uT"),0);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fboB4[0]);gl.viewport(0,0,w4,h4);bind(0,trail[ti]);quad();
@@ -614,6 +627,10 @@ const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,fr=0,dirty=true
 // that is late is never asked to catch up: the rest is dropped.
 let acc=0;
 function due(ft){acc+=ft*0.06;if(acc+0.3<1)return 0;acc=acc>=1.7?0:acc-1;return 1;}
+// a paused world is only drawn again when you do something that may change the picture
+const touched=()=>{if(P.paused)dirty=true;};
+["pointerdown","pointerup","pointercancel","input","click","keydown"].forEach(ev=>addEventListener(ev,touched));
+addEventListener("pointermove",e=>{if(e.buttons)touched();});
 // A struggling GPU sheds particles, after 4 s and at most twice, unless you chose their number yourself. The
 // rest goes on undisturbed; the shed ones keep their place in the texture. If frames do not come clearly
 // faster, their number was not the problem: they all come back, and that is the end of it.
@@ -632,9 +649,9 @@ function frame(t){
   const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
   const s=due(ft);if(!s&&!dirty)return;   // nothing new: drawing again would only fade the trails faster
   if(s&&!P.paused){sim();if(evo&&++evc>80){evc=0;mutate(0.07);}}
-  render();dirty=false;
-  if(++fr===240&&!nByHand)adapt();
-  if(audioOn&&actx&&fr%24===0){
+  const show=!P.paused||dirty,run=s&&!P.paused;if(show)render(run);dirty=false;
+  if(run&&++fr===240&&!nByHand)adapt();
+  if(audioOn&&actx&&run&&fr%24===0){
     const e=sampleEnergy();
     eSm+=(e-eSm)*0.25;ePk=Math.max(ePk*0.99,eSm,1e-6);
   }
@@ -644,7 +661,7 @@ function frame(t){
     dGain.gain.setTargetAtTime(P.paused?0:0.045+0.05*L,now,0.3);
     if(!P.paused&&now-lastNote>noteGap){lastNote=now;note(L,now);noteGap=(2.3-1.8*L)*(0.6+0.8*Math.random());}
   }
-  hud.textContent=(fps|0)+" fps · "+((P.n/1000)|0)+"k particles · "+P.k+" species · gpu";
+  if(show)hud.textContent=(fps|0)+" fps · "+((P.n/1000)|0)+"k particles · "+P.k+" species · gpu";
 }
 
 // ---- controls wiring ----

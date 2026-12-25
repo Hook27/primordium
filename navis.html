@@ -990,7 +990,7 @@ function toggleGhosts(){
 }
 
 // ---- render ----
-const tc={x:0,y:0,z:1};let trailOK=false,reviewKey="",fadeN=0;
+const tc={x:0,y:0,z:1};let trailOK=false,reviewKey="",ovKey="",fadeN=0;
 function clearTrails(){trailOK=false;reviewKey="";}
 function fillBG(){ctx.globalCompositeOperation="source-over";ctx.fillStyle=BG;ctx.fillRect(0,0,W,H);}
 // the fading trails travel with the camera instead of smearing across the screen
@@ -1020,9 +1020,9 @@ function dots(X,Y,T,cx,cy,cs){
 // unchanged frame over its own trail would add the same light again and again and bleach it white.
 function renderReview(){
   const d=displayState(),cx=d.cx,cy=d.cy,fol=d.fol,folW=d.folW,folN=d.folN;
-  const key=view+","+cx+","+cy+","+zoom+","+pal+","+P.fade+","+W+","+H;
+  const key=view+","+cx.toFixed(2)+","+cy.toFixed(2)+","+zoom+","+pal+","+P.fade+","+W+","+H;
   if(key!==reviewKey){
-    reviewKey=key;fillBG();
+    reviewKey=key;ovKey="";fillBG();
     const fade=Math.min(1,P.fade),m=fade>=1?0:5;
     for(let j=m;j>=0;j--){   // 2 steps apart, faded as the live trail fades per step
       const v=view-j/3,r=interp(v);ctx.globalAlpha=Math.pow(1-fade,2*j);
@@ -1030,6 +1030,8 @@ function renderReview(){
     }
     ctx.globalAlpha=1;tc.x=cx;tc.y=cy;tc.z=zoom;trailOK=true;
   }
+  const ok=key+","+(hover?hover.n+"/"+hover.list[0]:"")+","+ghostsOn+","+!!ghost;   // as long as nothing changes, leave it
+  if(ok===ovKey&&!glows.length&&!trail.length)return;ovKey=ok;
   const r=interp(view);   // the overlay needs the moment itself
   D.X=r.X;D.Y=r.Y;D.T=r.T;D.st=r.st;D.cx=cx;D.cy=cy;D.fol=fol;D.folW=folW;D.folN=folN;
   drawOverlay(D);

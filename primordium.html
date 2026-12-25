@@ -171,7 +171,7 @@ function pushTrail(x,y){const t=trail;if(t.length){const p=t[t.length-1];
   if((x-p.x)*(x-p.x)+(y-p.y)*(y-p.y)<36)return;}t.push({x,y,l:1});if(t.length>240)t.shift();}
 
 function spawn(){
-  n=P.n;
+  n=P.n;past.length=0;dirty=true;
   x=new Float32Array(n);y=new Float32Array(n);
   vx=new Float32Array(n);vy=new Float32Array(n);
   typ=new Uint8Array(n);nxt=new Int32Array(n);
@@ -185,7 +185,7 @@ const pals=[
   (i,k)=>"hsl("+(155+i/k*45|0)+",22%,"+(38+i/k*48|0)+"%)" // mono
 ];
 let pal=0;
-function buildColors(){cols_=[];for(let i=0;i<P.k;i++)cols_.push(pals[pal](i,P.k));}
+function buildColors(){cols_=[];for(let i=0;i<P.k;i++)cols_.push(pals[pal](i,P.k));dirty=true;}
 
 // reproducible "organisms": the matrix is derived from a 32-bit seed
 let seed=0;
@@ -247,11 +247,11 @@ defs.forEach(d=>{
   const nm=document.createElement("span");nm.textContent=d.t;
   const val=document.createElement("b");val.textContent=d.f(d.g());
   const inp=document.createElement("input");inp.type="range";inp.min=d.mn;inp.max=d.mx;inp.step=d.st;inp.value=d.g();
-  inp.addEventListener("input",()=>{d.s(inp.value);val.textContent=d.f(d.g());});
+  inp.addEventListener("input",()=>{d.s(inp.value);val.textContent=d.f(d.g());dirty=true;});
   lab.appendChild(nm);lab.appendChild(val);C.appendChild(lab);C.appendChild(inp);
   rngs[d.k]={inp,val,d};
 });
-function applySlider(d,v){d.s(""+v);const r=rngs[d.k];r.inp.value=v;r.val.textContent=d.f(d.g());}
+function applySlider(d,v){dirty=true;d.s(""+v);const r=rngs[d.k];r.inp.value=v;r.val.textContent=d.f(d.g());}
 function randSettings(){defs.forEach(d=>applySlider(d,Math.round((d.mn+Math.random()*(d.mx-d.mn))/d.st)*d.st));}
 function resetSettings(){defs.forEach(d=>applySlider(d,DEF[d.k]));}
 function onK(){buildColors();genSeed(seed);spawn();}
@@ -331,23 +331,44 @@ function step(){
 }
 
 // ---- render ----
-function draw(s){   // s: the number of steps since the last picture, for the trails to fade by
+const TAU=6.2832;
+function draw(s){light(s,x,y);cursor(s);}   // s: the number of steps since the last picture
+function light(s,X,Y){   // the trails fade by s steps, and the particles leave their light
   ctx.globalCompositeOperation="source-over";
   ctx.fillStyle="rgba(5,6,10,"+(1-Math.pow(1-P.fade,s))+")";
   ctx.fillRect(0,0,W,H);
   ctx.globalCompositeOperation="lighter";
-  const rad=2.5,TAU=6.2832;
+  const rad=2.5;
   for(let t=0;t<P.k;t++){
     ctx.fillStyle=cols_[t];ctx.beginPath();
-    for(let i=0;i<n;i++)if(typ[i]===t){ctx.moveTo(x[i]+rad,y[i]);ctx.arc(x[i],y[i],rad,0,TAU);}
+    for(let i=0;i<n;i++)if(typ[i]===t){ctx.moveTo(X[i]+rad,Y[i]);ctx.arc(X[i],Y[i],rad,0,TAU);}
     ctx.fill();
   }
+}
+function cursor(s){   // the fading path of the mouse
+  ctx.globalCompositeOperation="lighter";
   const tc=mouse.mode>0?"255,150,90":"120,230,255";   // push = warm, pull = cool
   for(let i=trail.length-1;i>=0;i--){const p=trail[i];p.l-=0.009*s;
     if(p.l<=0){trail.splice(i,1);continue;}
     ctx.fillStyle="rgba("+tc+","+(p.l*0.4).toFixed(3)+")";
     ctx.beginPath();ctx.arc(p.x,p.y,4+11*p.l,0,TAU);ctx.fill();
   }
+}
+// A paused world keeps the picture it had. Drawing it on and on would only bleach it: the same light over its
+// own trails. When the palette, a slider or the window changes it is built up anew just as it came about, from
+// where everything was in the last steps; the mouse's path is drawn over a copy.
+const PAST=24,past=[],under=document.createElement("canvas");let kept=false;
+function remember(){   // before each step
+  const q=past.length<PAST?{x:new Float32Array(n),y:new Float32Array(n)}:past.shift();q.x.set(x);q.y.set(y);past.push(q);}
+function drawPaused(s){
+  if(dirty){
+    ctx.globalCompositeOperation="source-over";ctx.fillStyle="rgb(5,6,10)";ctx.fillRect(0,0,W,H);
+    for(const q of past)light(1,q.x,q.y);
+    light(1,x,y);kept=false;
+  }
+  if(!trail.length)return;
+  if(!kept){under.width=cv.width;under.height=cv.height;under.getContext("2d").drawImage(cv,0,0);kept=true;}
+  ctx.globalCompositeOperation="source-over";ctx.drawImage(under,0,0,W,H);cursor(s);
 }
 
 // ---- audio: the swarm conducts a generative ambient piece ----
@@ -404,9 +425,10 @@ function frame(t){
   const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
   const s=due(ft);if(!s&&!dirty)return;   // nothing new: drawing again would only fade the trails faster
   const c0=performance.now();
-  if(!P.paused)for(let i=0;i<s;i++){step();if(evo&&++evc>80){evc=0;mutate(0.07);}}
-  const c1=performance.now();
-  draw(s||1);dirty=false;
+  if(!P.paused)for(let i=0;i<s;i++){remember();step();if(evo&&++evc>80){evc=0;mutate(0.07);}}
+  const c1=performance.now(),show=!P.paused||dirty||trail.length>0;
+  if(P.paused)drawPaused(s);else{draw(s||1);kept=false;}
+  dirty=false;
   if(audioOn&&actx){
     let s=0;for(let i=0;i<n;i++)s+=vx[i]*vx[i]+vy[i]*vy[i];
     eSm+=((n?s/n:0)-eSm)*0.1;ePk=Math.max(ePk*0.995,eSm,1e-6);
@@ -415,14 +437,14 @@ function frame(t){
     dGain.gain.setTargetAtTime(P.paused?0:0.045+0.05*L,now,0.3);
     if(!P.paused&&now-lastNote>noteGap){lastNote=now;note(L,now);noteGap=(2.3-1.8*L)*(0.6+0.8*Math.random());}
   }
-  hud.textContent=(fps|0)+" fps · "+n+" particles · "+P.k+" species";
-  if(s&&!P.paused)stepMs+=((c1-c0)/s-stepMs)*0.1;drawMs+=(performance.now()-c1-drawMs)*0.1;
+  if(show)hud.textContent=(fps|0)+" fps · "+n+" particles · "+P.k+" species";
+  if(s&&!P.paused){stepMs+=((c1-c0)/s-stepMs)*0.1;drawMs+=(performance.now()-c1-drawMs)*0.1;}
 }
 
 // ---- controls wiring ----
 $("bRand").onclick=()=>randMat();
 $("bReset").onclick=()=>spawn();
-$("bPause").onclick=function(){P.paused^=1;this.innerHTML=P.paused?"&#9654; Play":"&#10073;&#10073; Pause";};
+$("bPause").onclick=function(){P.paused^=1;if(trail.length)dirty=true;this.innerHTML=P.paused?"&#9654; Play":"&#10073;&#10073; Pause";};
 $("bMouse").onclick=function(){mouse.mode*=-1;this.innerHTML=mouse.mode>0?"&#9995; Push":"&#129522; Pull";};
 document.querySelectorAll(".pre button").forEach(b=>b.onclick=()=>preset(b.dataset.p));
 $("bMut").onclick=()=>mutate(0.25);

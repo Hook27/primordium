@@ -941,7 +941,7 @@ function sizeCanvas(){
   BDPR=Math.min(2,window.devicePixelRatio||1);DPR=effDPR(qual.level);
   W=Math.max(1,Math.round(innerWidth*DPR));H=Math.max(1,Math.round(innerHeight*DPR));
   cv.width=W;cv.height=H;ov.width=Math.round(innerWidth*BDPR);ov.height=Math.round(innerHeight*BDPR);
-  Fpx=(H/2)/Math.tan(FOV/2);
+  Fpx=(H/2)/Math.tan(FOV/2);shown="";
   qual.skip=2000;qual.ft=qual.cpu=qual.frames=0;   // judge again once 2 s of frames have settled
 }
 function fcss(){return Fpx/DPR;}
@@ -1257,7 +1257,7 @@ function initRenderer(){
   // the graphics chip may drop everything at any time (sleep, a driver update); the world itself lives on
   // the CPU and plays on, so only the renderer is built again
   else{cv.addEventListener("webglcontextlost",e=>e.preventDefault());
-    cv.addEventListener("webglcontextrestored",()=>{REN=makeGL(cv);REN.resize();});}
+    cv.addEventListener("webglcontextrestored",()=>{REN=makeGL(cv);REN.resize();shown="";});}
   REN.resize();
 }
 addEventListener("resize",()=>{sizeCanvas();REN.resize();qual.from=-1;qual.hold=0;});
@@ -1851,6 +1851,16 @@ function updHud(t){
   $("bLife").classList.toggle("act",!lifeHidden&&!$("life").hidden);
   updLife();
 }
+// The live deep is drawn every frame. Looking at the past, it is only drawn again when something has changed:
+// the moment, the camera (also when it turns by itself), the lens, the palette, the form under the cursor.
+let shown="";
+function changed(){
+  if(mode==="live"){shown="";return true;}
+  const k=[view,cam.yaw,cam.pitch,cam.dist,cam.focus,cam.vx,cam.vy,cam.vz,P.trail,P.fog,P.dof,P.glow].map(v=>v.toFixed(4)).join()+
+    ","+pal+","+(hover?hover.n+"/"+hover.ids[0]:"");
+  if(k===shown&&!glows.length)return false;
+  shown=k;return true;
+}
 function frame(t){
   requestAnimationFrame(frame);
   const c0=performance.now(),ftRaw=t-last;
@@ -1866,9 +1876,11 @@ function frame(t){
   if(feed.on&&t-feed.t>=100){feed.t=t;feedAt(feed.sx,feed.sy,4);}   // strewing while held
   displayState();colRgb=colsOf(D.hue).rgb;
   updateView(dtR);hoverUpdate(t);
-  buildInstances();const cpu=performance.now()-c0;
-  REN.render();drawOverlay();updateRing();
-  qualityTick(t,ftRaw,cpu);
+  if(changed()){
+    buildInstances();const cpu=performance.now()-c0;
+    REN.render();drawOverlay();updateRing();
+    qualityTick(t,ftRaw,cpu);
+  }
   if(audioOn&&actx){
     const liveNow=mode==="live";let s=0;
     if(liveNow)for(let i=0;i<n;i++)s+=VX[i]*VX[i]+VY[i]*VY[i]+VZ[i]*VZ[i];

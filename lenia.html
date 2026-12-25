@@ -370,7 +370,7 @@ cv.addEventListener("webglcontextlost",e=>{e.preventDefault();glLost=true;});
 cv.addEventListener("webglcontextrestored",()=>{
   state=[];fboState=[];kern=grad=scene=fboScene=null;b4=[];b8=[];fboB4=[];fboB8=[];fw=fh=0;
   gl.getExtension("EXT_color_buffer_float");gl.getExtension("OES_texture_float_linear");
-  mkProgs();resize();buildGrad();buildKernel();glLost=false;
+  mkProgs();resize();buildGrad();buildKernel();glLost=false;dirty=true;
 });
 
 // ---- palettes: multi-stop gradient textures ----
@@ -561,13 +561,17 @@ const hud=$("hud");let last=performance.now(),fps=60,evo=0,evc=0,sn=0,dirty=true
 // that is late is never asked to catch up: the rest is dropped.
 let acc=0;
 function due(ft){acc+=ft*0.06;if(acc+0.3<1)return 0;acc=acc>=1.7?0:acc-1;return 1;}
+// a paused world is only drawn again when you do something that may change the picture
+const touched=()=>{if(P.paused)dirty=true;};
+["pointerdown","pointerup","pointercancel","input","click","keydown"].forEach(ev=>addEventListener(ev,touched));
+addEventListener("pointermove",e=>{if(e.buttons)touched();});
 function frame(t){
   requestAnimationFrame(frame);
   if(glLost)return;
   const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.08;
   const s=due(ft);if(!s&&!dirty)return;   // nothing new to draw
   if(s&&!P.paused){sim();if(evo&&++evc>110){evc=0;mutate(0.07);}}
-  render();dirty=false;
+  const show=!P.paused||dirty;if(show)render();dirty=false;
   if(s&&!P.paused&&++sn%30===0){
     const {mass,mean,act}=lifeSigns();
     if(mass<2||mean>0.985)spawn();       // extinct (one Orbium alone weighs about 74) or saturated: reseed the dish
@@ -579,7 +583,7 @@ function frame(t){
     dGain.gain.setTargetAtTime(P.paused?0:0.045+0.05*L,now,0.3);
     if(!P.paused&&now-lastNote>noteGap){lastNote=now;note(L,now);noteGap=(2.3-1.8*L)*(0.6+0.8*Math.random());}
   }
-  hud.textContent=(fps|0)+" fps · "+fw+"×"+fh+" dish · μ "+P.mu.toFixed(3)+" σ "+P.sg.toFixed(3);
+  if(show)hud.textContent=(fps|0)+" fps · "+fw+"×"+fh+" dish · μ "+P.mu.toFixed(3)+" σ "+P.sg.toFixed(3);
 }
 
 // ---- controls wiring ----
