@@ -285,16 +285,17 @@ function step(){
     const c=cy*cols+cx;nxt[i]=head[c];head[c]=i;
   }
   const fpf=rM*P.force,k=P.k,beta=P.beta,ib=1/(1-beta);
+  const dedupe=cols<3||rows<3;   // only in a tiny grid can the same cell turn up twice in the 3x3 block
   for(let i=0;i<n;i++){
     let fx=0,fy=0;const xi=x[i],yi=y[i],ti=typ[i]*k;
     let cx=(xi/cw)|0;if(cx>=cols)cx=cols-1;else if(cx<0)cx=0;
     let cy=(yi/ch)|0;if(cy>=rows)cy=rows-1;else if(cy<0)cy=0;
-    seen.length=0;
+    if(dedupe)seen.length=0;
     for(let oy=-1;oy<=1;oy++){
       const ccy=(cy+oy+rows)%rows;
       for(let ox=-1;ox<=1;ox++){
         const cid=ccy*cols+((cx+ox+cols)%cols);
-        if(seen.indexOf(cid)>=0)continue;seen.push(cid);
+        if(dedupe){if(seen.indexOf(cid)>=0)continue;seen.push(cid);}
         let j=head[cid];
         while(j!==-1){
           if(j!==i){
