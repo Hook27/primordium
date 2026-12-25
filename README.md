@@ -182,9 +182,9 @@ Every world except Vivarium carries the same kit:
   pixels per CSS pixel, as Vivarium and Abyssus were. If frames then come too slowly they try one pixel per
   CSS pixel, and keep it only if that clearly helps. The physics always goes by CSS pixels.
 - **Tempo** — every world takes 60 steps a second, whatever the display's refresh rate, and is drawn after
-  a step (Navis also in between). A slow device catches up at most one step per frame, and only with time
-  to spare; Primordium II and Lenia never do. A paused world is only drawn again when something in the
-  picture changes.
+  a step (Navis also in between, with trails that last as long on any display). A slow device catches up at
+  most one step per frame, and only with time to spare; Primordium II and Lenia never do. A paused world is
+  only drawn again when something in the picture changes.
 - **Primordium** — O(n) particle simulation on a spatial hash, asymmetric force matrix.
 - **Primordium II** — the same force law in its continuum limit, entirely on the GPU (WebGL2): each species deposits a density field, the fields are blurred to the interaction radius, and every particle surfs their gradients in a fragment shader. Rendered with HDR trails and a two-level bloom pyramid. Scales to hundreds of thousands of particles. On a GPU that cannot keep up it sheds nearly half of them after four seconds and says so, unless you set their number yourself; if that makes no clear difference they all come back.
 - **Lenia** — Bert Chan's continuous cellular automaton on the GPU: a polar-sampled ring kernel convolved in a fragment shader, a Gaussian growth function, bicubic upscaling and HDR bloom. The Orbium preset plants the authentic published creature; the dish reseeds itself after extinctions.

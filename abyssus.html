@@ -1834,7 +1834,7 @@ function syncUI(){
   const K=P.k+r.gk;if(K!==mxK||r.hue!==mxHue)buildMx(K,r.hue);
   for(const key of ["rN","force","fhl","beta","dt"]){const s=rngs[key];s.inp.value=r[key];s.val.textContent=s.d.f(r[key]);}
   paintMx(r.m);
-  if(document.activeElement!==$("seedIn"))$("seedIn").value=r.custom?"custom":code(r.seed);
+  if(document.activeElement!==$("seedIn")&&!$("bSeed").matches(":active"))$("seedIn").value=r.custom?"custom":code(r.seed);   // not while you type or load one
   $("bEvo").classList.toggle("act",!!r.evo);
   uiRules=r;
 }
