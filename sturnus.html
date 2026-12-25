@@ -242,9 +242,9 @@ function preset(p){
   if(p==="wild"){randomize();return;}
   const S={
     murmur:{n:1800,perc:52,k:7,sep:1.4,ali:1.1,coh:0.8,speed:3.2,roost:0.3,force:0.18},
-    mill:  {perc:48,k:9,sep:1.0,ali:0.7,coh:1.7,speed:3.8,roost:0.12,force:0.24},
-    skein: {perc:62,k:11,sep:0.8,ali:2.3,coh:0.7,speed:3.8,roost:0.18,force:0.32},
-    panic: {sep:2.6,ali:0.8,coh:0.6,speed:4.4,roost:0.26,force:0.38},
+    mill:  {perc:44,k:8,sep:1.6,ali:0.05,coh:0.35,speed:3.7,roost:0.94,force:0.26},
+    skein: {perc:74,k:6,sep:0.35,ali:2.6,coh:1.1,speed:4.3,roost:0.08,force:0.2},
+    panic: {perc:56,k:9,sep:2.8,ali:0.5,coh:0.7,speed:5.3,roost:0.7,force:0.36},
     school:{perc:34,k:6,sep:1.6,ali:1.9,coh:1.5,speed:3.0,roost:0.36,force:0.26}
   }[p];
   if(S)for(const kk in S)applySlider(byk(kk),S[kk]);
@@ -253,7 +253,8 @@ function preset(p){
 // ---- simulation ----
 let LX=0,LY=0;
 function lim(ux,uy,max){const m2=ux*ux+uy*uy;if(m2>max*max){const s=max/Math.sqrt(m2);LX=ux*s;LY=uy*s;}else{LX=ux;LY=uy;}}
-const NB=40,nIdx=new Int32Array(NB),nD2=new Float32Array(NB);
+const NB=30,nIdx=new Int32Array(NB),nD2=new Float32Array(NB);   // the nearest neighbours, as many as the slider goes
+const DS=18;   // personal space in px: closer than this birds push each other away
 let order=0,cx=0,cy=0;
 function step(){
   const cr=P.speed,maxF=P.force,perc=P.perc,perc2=perc*perc,K=P.k;
@@ -274,34 +275,34 @@ function step(){
     const xi=x[i],yi=y[i],vix=vx[i],viy=vy[i];
     let gx=(xi/cw)|0;if(gx>=cols)gx=cols-1;else if(gx<0)gx=0;
     let gy=(yi/ch)|0;if(gy>=rows)gy=rows-1;else if(gy<0)gy=0;
-    // gather candidates within perception
-    let cnt=0;
+    // topological: the K nearest birds within perception, kept in order of distance while searching
+    let cnt=0,far=perc2;
     for(let oy=-1;oy<=1;oy++){const yy=gy+oy;if(yy<0||yy>=rows)continue;
       for(let ox=-1;ox<=1;ox++){const xx=gx+ox;if(xx<0||xx>=cols)continue;
         let j=head[yy*cols+xx];
         while(j!==-1){
           if(j!==i){const dx=x[j]-xi,dy=y[j]-yi,d2=dx*dx+dy*dy;
-            if(d2<perc2&&cnt<NB){nIdx[cnt]=j;nD2[cnt]=d2;cnt++;}}
+            if(d2<far){let a=cnt<K?cnt++:K-1;
+              while(a>0&&nD2[a-1]>d2){nD2[a]=nD2[a-1];nIdx[a]=nIdx[a-1];a--;}
+              nD2[a]=d2;nIdx[a]=j;if(cnt===K)far=nD2[K-1];}}
           j=nextA[j];
         }
       }
     }
-    // topological: keep K nearest (partial selection sort)
-    const kk=K<cnt?K:cnt;
-    for(let a=0;a<kk;a++){let m=a;for(let b=a+1;b<cnt;b++)if(nD2[b]<nD2[m])m=b;
-      if(m!==a){const ti=nIdx[a];nIdx[a]=nIdx[m];nIdx[m]=ti;const td=nD2[a];nD2[a]=nD2[m];nD2[m]=td;}}
     let svx=0,svy=0,scx=0,scy=0,spx=0,spy=0;
-    for(let a=0;a<kk;a++){const j=nIdx[a];svx+=vx[j];svy+=vy[j];scx+=x[j];scy+=y[j];
-      const d=Math.sqrt(nD2[a])||1,dx=xi-x[j],dy=yi-y[j];spx+=dx/d/d*8;spy+=dy/d/d*8;}
+    for(let a=0;a<cnt;a++){const j=nIdx[a];svx+=vx[j];svy+=vy[j];scx+=x[j];scy+=y[j];
+      const d=Math.sqrt(nD2[a]);if(d<DS&&d>0){const w=(1-d/DS)/d;spx+=(xi-x[j])*w;spy+=(yi-y[j])*w;}}
     let axx=0,ayy=0;
-    if(kk>0){
+    if(cnt>0){   // separation grows the closer they come and cohesion fades there: that is what keeps a flock open
       let m,my,mm;
       m=svx;my=svy;mm=Math.hypot(m,my);if(mm>0){m=m/mm*cr;my=my/mm*cr;lim(m-vix,my-viy,maxF);axx+=LX*P.ali;ayy+=LY*P.ali;}
-      m=scx/kk-xi;my=scy/kk-yi;mm=Math.hypot(m,my);if(mm>0){m=m/mm*cr;my=my/mm*cr;lim(m-vix,my-viy,maxF);axx+=LX*P.coh;ayy+=LY*P.coh;}
-      mm=Math.hypot(spx,spy);if(mm>0){m=spx/mm*cr;my=spy/mm*cr;lim(m-vix,my-viy,maxF);axx+=LX*P.sep;ayy+=LY*P.sep;}
+      m=scx/cnt-xi;my=scy/cnt-yi;mm=Math.hypot(m,my);if(mm>0){const w=P.coh*Math.min(1,mm/DS);
+        m=m/mm*cr;my=my/mm*cr;lim(m-vix,my-viy,maxF);axx+=LX*w;ayy+=LY*w;}
+      axx+=spx*maxF*P.sep*2;ayy+=spy*maxF*P.sep*2;
     }
-    // roost (soft pull keeps the flock wheeling over the unseen roost)
-    {let rx=roost.x-xi,ry=roost.y-yi,rm=Math.hypot(rx,ry);if(rm>0){lim(rx/rm*cr-vix,ry/rm*cr-viy,maxF);axx+=LX*P.roost;ayy+=LY*P.roost;}}
+    // roost (soft pull keeps the flock wheeling over the unseen roost). A pull, not a course to steer: steering
+    // straight for the roost brakes every bird that circles it, and then no flock can ever turn as a wheel
+    {const rx=roost.x-xi,ry=roost.y-yi,rm=Math.hypot(rx,ry);if(rm>0){const w=maxF*P.roost/rm;axx+=rx*w;ayy+=ry*w;}}
     // predators
     if(predM){const dx=xi-mouse.x,dy=yi-mouse.y,d2=dx*dx+dy*dy;
       if(d2<FR2&&d2>0){const d=Math.sqrt(d2),w=1-d/FR;

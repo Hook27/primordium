@@ -220,7 +220,7 @@ Every world except Vivarium carries the same kit:
   frames come clearly faster is taken back and not tried again for five minutes: then something else sets
   the pace, such as a browser that saves the battery at 30 frames a second. When the processor is the
   bottleneck it says once that fewer particles will help. Save PNG always renders at full resolution.
-- **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free.
+- **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free. Separation grows the closer two birds come and cohesion fades there, so a flock keeps its birds apart instead of collapsing; the roost pulls rather than steers, so a flock can wheel around it.
 
 Pure vanilla JavaScript and the Canvas / WebGL2 / Web Audio APIs. Nothing else.
 
