@@ -996,7 +996,8 @@ function fillBG(){ctx.globalCompositeOperation="source-over";ctx.fillStyle=BG;ct
 // the fading trails travel with the camera instead of smearing across the screen
 function shiftCanvas(ox,oy,s){
   bctx.globalCompositeOperation="copy";bctx.drawImage(cv,0,0);
-  fillBG();ctx.drawImage(buf,W/2*(1-s)+ox,H/2*(1-s)+oy,W*s,H*s);
+  fillBG();if(s!==1){ctx.drawImage(buf,W/2*(1-s)+ox,H/2*(1-s)+oy,W*s,H*s);return;}
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(buf,Math.round(ox*cv.width/W),Math.round(oy*cv.height/H));ctx.restore();
 }
 function dots(X,Y,T,cx,cy,cs){
   cs=cs||cols_;
@@ -1042,7 +1043,8 @@ function render(){
   const d=displayState(),z=zoom,Lx=S.Lx,Ly=S.Ly;
   if(!trailOK){fillBG();tc.x=d.cx;tc.y=d.cy;tc.z=z;trailOK=true;}
   else if(Math.abs(z/tc.z-1)<1e-9){
-    const ox=Math.round(wr(tc.x-d.cx,Lx)*z),oy=Math.round(wr(tc.y-d.cy,Ly)*z);
+    const qx=cv.width/W,qy=cv.height/H;   // a whole number of canvas pixels, so the trails do not blur
+    const ox=Math.round(wr(tc.x-d.cx,Lx)*z*qx)/qx,oy=Math.round(wr(tc.y-d.cy,Ly)*z*qy)/qy;
     if(Math.abs(ox)>=W||Math.abs(oy)>=H){fillBG();tc.x=d.cx;tc.y=d.cy;}
     else if(ox||oy){shiftCanvas(ox,oy,1);
       tc.x=d.cx+wr(tc.x-ox/z-d.cx,Lx);tc.y=d.cy+wr(tc.y-oy/z-d.cy,Ly);}
@@ -1943,7 +1945,7 @@ function frame(t){
   if(!S.n)return;
   keyInput();edgeScroll();
   if(mode==="live"){
-    const per=1000/SPS;acc+=ft;let k=Math.floor(acc/per);
+    judge(ft);const per=1000/SPS;acc+=ft;let k=Math.floor(acc/per);
     if(k>3){k=3;acc=0;}else acc-=k*per;
     for(let i=0;i<k;i++)tick();
     alpha=acc/per;
@@ -1953,10 +1955,33 @@ function frame(t){
   updateView(ft);hoverUpdate(t);
   render();syncUI();updTimeline();updHud(t);audioFrame();
 }
+// ---- sharpness ----
+// The canvas has the display's own resolution, up to two pixels per css pixel. W and H stay css pixels, because
+// the physics goes by them. When frames come too slowly, one pixel per css pixel is tried: if that clearly
+// helps it stays so until the window changes, otherwise it was not the drawing and the sharp picture is back.
+let DPR=1,sharp=true,judged=false,qT=0,qN=0,qF=0;
+function sizeCanvas(){
+  DPR=sharp?Math.max(1,Math.min(2,window.devicePixelRatio||1)):1;
+  cv.width=ov.width=buf.width=Math.round(W*DPR);cv.height=ov.height=buf.height=Math.round(H*DPR);
+  for(const c of [cv,ov]){c.style.width=W+"px";c.style.height=H+"px";}
+  for(const c of [ctx,octx])c.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+  qT=-1500;qN=0;   // judge once 1.5 s of frames have settled
+}
+function setSharp(v){   // the picture on screen comes along
+  const c=document.createElement("canvas");c.width=cv.width;c.height=cv.height;c.getContext("2d").drawImage(cv,0,0);
+  sharp=v;sizeCanvas();ctx.drawImage(c,0,0,W,H);
+}
+function judge(ft){   // the time between two frames of a running world
+  if(judged||(qT+=ft)<=0)return;
+  qN++;if(qT<2000)return;
+  const f=1000*qN/qT;qT=qN=0;
+  if(!sharp){judged=true;if(f<1.12*qF)setSharp(true);}
+  else if(DPR>1&&f<48){qF=f;setSharp(false);}
+}
 function resize(){
   const oz=W&&H?z0():0;
-  W=cv.width=ov.width=buf.width=innerWidth;H=cv.height=ov.height=buf.height=innerHeight;
-  if(!W||!H)return;
+  W=innerWidth;H=innerHeight;if(!W||!H)return;
+  sharp=true;judged=false;sizeCanvas();
   if(S.n){if(oz)zoom*=z0()/oz;zoomBounds();}
   else boot();   // the world is sized from the screen, so it waits for a real one
   clearTrails();

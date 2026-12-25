@@ -178,6 +178,9 @@ Every world except Vivarium carries the same kit:
 
 ## Tech notes
 
+- **Sharpness** — Primordium, Formica, Sturnus and Navis are drawn at the display's own resolution, up to two
+  pixels per CSS pixel, as Vivarium and Abyssus were. If frames then come too slowly they try one pixel per
+  CSS pixel, and keep it only if that clearly helps. The physics always goes by CSS pixels.
 - **Tempo** — every world takes 60 steps a second, whatever the display's refresh rate, and is drawn after
   a step (Navis also in between). A slow device catches up at most one step per frame, and only with time
   to spare; Primordium II and Lenia never do. A paused world is only drawn again when something in the
