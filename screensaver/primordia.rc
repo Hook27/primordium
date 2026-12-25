@@ -1,0 +1,60 @@
+#include <windows.h>
+#include <commctrl.h>
+#include "keuzes.h"
+#pragma code_page(65001)
+1 ICON "primordia.ico"
+STRINGTABLE { 1 "Primordia" }   /* de naam in de lijst van Windows */
+
+KEUZES DIALOGEX 0, 0, 236, 190
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Instellingen voor Primordia"
+FONT 9, "Segoe UI", 400, 0, 1
+{
+  GROUPBOX "Wereld", -1, 8, 4, 220, 34
+  LTEXT "Kies:", -1, 18, 18, 54, 10
+  COMBOBOX ID_WERELD, 76, 16, 142, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  GROUPBOX "Organisme", -1, 8, 42, 220, 50
+  LTEXT "Preset:", -1, 18, 56, 54, 10
+  COMBOBOX ID_PRESET, 76, 54, 142, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  AUTOCHECKBOX "Evolve: de regels veranderen langzaam vanzelf", ID_EVOLVE, 18, 75, 200, 12, WS_TABSTOP
+  GROUPBOX "Weergave", -1, 8, 96, 220, 66
+  LTEXT "Kleurenpalet:", -1, 18, 110, 54, 10
+  COMBOBOX ID_PALET, 76, 108, 142, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  LTEXT "Inzoomen:", -1, 18, 131, 54, 10
+  CONTROL "", ID_ZOOM, "msctls_trackbar32", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP, 72, 128, 150, 18
+  LTEXT "hele wereld", -1, 76, 147, 70, 9
+  RTEXT "dichtbij", -1, 148, 147, 70, 9
+  PUSHBUTTON "Info", ID_INFO, 8, 169, 44, 14
+  DEFPUSHBUTTON "OK", IDOK, 124, 169, 50, 14
+  PUSHBUTTON "Annuleren", IDCANCEL, 178, 169, 50, 14
+}
+
+1 VERSIONINFO
+FILEVERSION 2,0,0,0
+PRODUCTVERSION 2,0,0,0
+FILETYPE VFT_APP
+{
+  BLOCK "StringFileInfo" { BLOCK "040904B0" {
+    VALUE "FileDescription", "Primordia - schermbeveiliging"
+    VALUE "ProductName", "Primordia"
+    VALUE "OriginalFilename", "Primordia.scr"
+    VALUE "FileVersion", "2.0"
+    VALUE "ProductVersion", "2.0"
+  } }
+  BLOCK "VarFileInfo" { VALUE "Translation", 0x409, 1200 }
+}
+1 24 {
+  "<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>"
+  "<assembly xmlns=""urn:schemas-microsoft-com:asm.v1"" manifestVersion=""1.0"">"
+  "<assemblyIdentity type=""win32"" name=""Primordia.Schermbeveiliging"" version=""2.0.0.0"" processorArchitecture=""amd64""/>"
+  "<dependency><dependentAssembly><assemblyIdentity type=""win32"" name=""Microsoft.Windows.Common-Controls"" version=""6.0.0.0"" "
+  "processorArchitecture=""*"" publicKeyToken=""6595b64144ccf1df"" language=""*""/></dependentAssembly></dependency>"
+  "<trustInfo xmlns=""urn:schemas-microsoft-com:asm.v3""><security><requestedPrivileges>"
+  "<requestedExecutionLevel level=""asInvoker"" uiAccess=""false""/></requestedPrivileges></security></trustInfo>"
+  "<compatibility xmlns=""urn:schemas-microsoft-com:compatibility.v1""><application>"
+  "<supportedOS Id=""{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}""/></application></compatibility>"
+  "<application xmlns=""urn:schemas-microsoft-com:asm.v3""><windowsSettings>"
+  "<dpiAware xmlns=""http://schemas.microsoft.com/SMI/2005/WindowsSettings"">true/pm</dpiAware>"
+  "<dpiAwareness xmlns=""http://schemas.microsoft.com/SMI/2016/WindowsSettings"">PerMonitorV2, PerMonitor</dpiAwareness>"
+  "</windowsSettings></application></assembly>"
+}
