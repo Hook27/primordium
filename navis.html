@@ -1312,7 +1312,7 @@ function syncUI(){
   const g=src||{m:mat,rN:P.rN,force:P.force,fhl:P.fhl,beta:P.beta,dt:P.dt,evo:S.evo,seed:S.seed,custom:S.custom};
   for(const key of ["rN","force","fhl","beta","dt"]){const r=rngs[key];r.inp.value=g[key];r.val.textContent=r.d.f(g[key]);}
   paintMx(g.m);
-  if(document.activeElement!==$("seedIn"))$("seedIn").value=g.custom?"custom":code(g.seed);
+  if(document.activeElement!==$("seedIn")&&!$("bSeed").matches(":active"))$("seedIn").value=g.custom?"custom":code(g.seed);   // not while you type or load one
   const b=$("bEvo");b.classList.toggle("on",!!g.evo);b.setAttribute("aria-pressed",g.evo?"true":"false");
 }
 
