@@ -372,15 +372,17 @@ function applyMouse(){
 }
 
 // ---- render ----
+// 255·(1−e^−v) for v from 0 to 8 in steps of 1/512: three lookups per pixel instead of three exponentials
+const TONE=Uint8ClampedArray.from({length:4097},(_,i)=>255*(1-Math.exp(-i/512)));
 function draw(s){   // s: the number of steps since the last picture
-  const data=imgData.data,K=P.k,gain=P.gain,tot=fw*fh;
+  const data=imgData.data,K=P.k,g5=P.gain*512,tot=fw*fh;
   for(let p=0;p<tot;p++){
     let r=0,g=0,b=0;
     for(let j=0;j<K;j++){const v=field[j][p];if(v>0){r+=cr[j]*v;g+=cg[j]*v;b+=cb[j]*v;}}
-    const o=p<<2;
-    data[o]  =255*(1-Math.exp(-r*gain));
-    data[o+1]=255*(1-Math.exp(-g*gain));
-    data[o+2]=255*(1-Math.exp(-b*gain));
+    const o=p<<2;r*=g5;g*=g5;b*=g5;
+    data[o]  =TONE[r<4096?r|0:4096];
+    data[o+1]=TONE[g<4096?g|0:4096];
+    data[o+2]=TONE[b<4096?b|0:4096];
     data[o+3]=255;
   }
   octx.putImageData(imgData,0,0);
