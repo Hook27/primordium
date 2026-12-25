@@ -990,7 +990,9 @@ function toggleGhosts(){
 }
 
 // ---- render ----
-const tc={x:0,y:0,z:1};let trailOK=false,reviewKey="",ovKey="",fadeN=0;
+// Trails fade by time, not by picture. On a display faster than 60 Hz a picture lasts only part of a 60th of a
+// second (pace): it fades that much less and adds as much less light, so the trails last as long and look the same.
+const tc={x:0,y:0,z:1};let trailOK=false,reviewKey="",ovKey="",fadeN=0,pace=1;
 function clearTrails(){trailOK=false;reviewKey="";}
 function fillBG(){ctx.globalCompositeOperation="source-over";ctx.fillStyle=BG;ctx.fillRect(0,0,W,H);}
 // the fading trails travel with the camera instead of smearing across the screen
@@ -1051,14 +1053,16 @@ function render(){
   }else{
     shiftCanvas(wr(tc.x-d.cx,Lx)*z,wr(tc.y-d.cy,Ly)*z,z/tc.z);tc.x=d.cx;tc.y=d.cy;tc.z=z;
   }
-  ctx.globalCompositeOperation="source-over";ctx.fillStyle="rgba(5,6,10,"+P.fade+")";ctx.fillRect(0,0,W,H);
+  const f=pace<1?1-Math.pow(1-P.fade,pace):P.fade;
+  ctx.globalCompositeOperation="source-over";ctx.fillStyle="rgba(5,6,10,"+f+")";ctx.fillRect(0,0,W,H);
   // 8-bit fading stalls a few levels above the background and leaves grey ghosts that the moving
-  // camera drags along; every third frame, take a fixed 3 off and floor at the background again
-  if(++fadeN%3===0){
+  // camera drags along; every third frame at 60 Hz, take a fixed 3 off and floor at the background again
+  if((fadeN+=pace)>2.95){
+    fadeN-=3;
     ctx.globalCompositeOperation="difference";ctx.fillStyle="rgb(3,3,3)";ctx.fillRect(0,0,W,H);
     ctx.globalCompositeOperation="lighten";ctx.fillStyle=BG;ctx.fillRect(0,0,W,H);
   }
-  dots(d.X,d.Y,d.T,d.cx,d.cy);
+  ctx.globalAlpha=f/P.fade;dots(d.X,d.Y,d.T,d.cx,d.cy);ctx.globalAlpha=1;
   drawOverlay(d);
 }
 
@@ -1093,7 +1097,7 @@ function drawOverlay(d){
   if(trail.length){
     const rgb=stir.mode>0?"255,150,90":"120,230,255";   // push = warm, pull = cool
     octx.globalCompositeOperation="lighter";
-    for(let i=trail.length-1;i>=0;i--){const p=trail[i];p.l-=0.009;
+    for(let i=trail.length-1;i>=0;i--){const p=trail[i];p.l-=0.009*pace;
       if(p.l<=0){trail.splice(i,1);continue;}
       octx.fillStyle="rgba("+rgb+","+(p.l*0.4).toFixed(3)+")";
       octx.beginPath();octx.arc(p.x,p.y,4+11*p.l,0,TAU);octx.fill();}
@@ -1942,6 +1946,7 @@ let last=performance.now(),acc=0,fps=60;
 function frame(t){
   requestAnimationFrame(frame);
   const ft=Math.min(100,Math.max(0,t-last));last=t;if(ft>0)fps+=(1000/ft-fps)*0.05;
+  pace=ft<15?ft*0.06:1;
   if(!S.n)return;
   keyInput();edgeScroll();
   if(mode==="live"){
