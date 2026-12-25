@@ -21,6 +21,10 @@ kies dan **Meer informatie** en **Toch uitvoeren**. Weghalen: kies een andere sc
 - Kan de grafische kaart het niet bijhouden, dan wordt met minder beeldpunten getekend.
 - Een muisbeweging, klik, aanraking of toets stopt hem. Er valt niets in te stellen.
 
+Gaat er iets mis, klik dan in het venster van Windows op **Instellingen**: daar staat een verslagje van de laatste keer
+(grafische kaart, schermen, snelheid en waardoor hij stopte). Het wordt bewaard als `Abyssus.txt` in de tijdelijke map van
+Windows en elke keer overschreven.
+
 ## Bestanden
 
 | Bestand | Wat |
@@ -44,8 +48,12 @@ zaad en dezelfde soep geven tot 3000 stappen ver bit voor bit dezelfde posities,
 moment verschilt gemiddeld minder dan 0,1 op 255. Alleen deeltjes vlak voor de lens vervagen hier, wat op de site niet
 gebeurt. Wijzigt de krachtwet of een shader in `abyssus.html`, neem dat dan hier over.
 
-Getest onder Wine met een nagebootste grafische kaart. Test na een wijziging ook vanuit een map met een `ö` of een
-spatie in het pad: Windows zet daar niet altijd aanhalingstekens omheen.
+Getest onder Wine met een nagebootste grafische kaart. Twee dingen die op een echte computer misgingen, en waar je bij
+een wijziging op moet letten:
+
+- Windows zet niet altijd aanhalingstekens om het pad. Test ook vanuit een map met een `ö` of een spatie.
+- Een OpenGL-venster dat het scherm precies vult, kan flitsen met het bureaublad. Daarom ligt er een zwart venster over het
+  hele scherm, met de tekening als onderdeel daarin, één rij beeldpunten korter.
 
 ## Bewust weggelaten (t.o.v. Abyssus)
 

@@ -417,7 +417,7 @@ static GLint U(GLuint p, const char *nm)   /* de plaats van een uniform, één k
 /* ---------- een beeld: één venster, met zijn eigen kijkhoek en zijn eigen tekendoeken ---------- */
 #define NMIP 6
 typedef struct {
-  HWND venster; HDC dc;
+  HWND achter, venster; HDC dc;        /* het zwarte venster over het hele scherm, en daarin het venster met de tekening */
   int pw, ph;                          /* beeldpunten van het venster */
   double schaal;                       /* de schaalfactor van Windows: 1 = 96 dpi */
   double yaw;                          /* elk volgend scherm kijkt vanaf een andere kant de diepte in */
@@ -599,11 +599,38 @@ static void teken(Beeld *b, GLuint naar, double fade)
 /* ---------- vensters en OpenGL ---------- */
 static HINSTANCE prog_h; static HWND ouder, hulp; static HDC hulpdc; static HGLRC rc;
 static PFNWGLSWAPINTERVALEXTPROC wissel;
-static int klaar, voorbeeld, opnieuw, gl, muisOK; static POINT muis; static double t0;
+static int klaar, voorbeeld, opnieuw, gl, muisOK; static POINT muis; static double t0, wanneer;
 static double nu(void)   /* seconden */
 {
   static LARGE_INTEGER f; LARGE_INTEGER t; if (!f.QuadPart) QueryPerformanceFrequency(&f);
   QueryPerformanceCounter(&t); return (double)t.QuadPart / (double)f.QuadPart;
+}
+/* Een verslagje van de laatste keer, in de tijdelijke map. Het staat onder Instellingen, zodat ook van een afstand te zien
+ * is wat er op een computer gebeurt. */
+static WCHAR kaart[200] = L"geen OpenGL", schermen[200], oorzaak[60] = L"nog bezig of afgebroken";
+static int nTekeningen, nMelding, nHerbouw, tekenduur, stand;
+static void verslag(void)
+{
+  if (voorbeeld) return;
+  WCHAR p[MAX_PATH + 20], t[800]; DWORD n = GetTempPathW(MAX_PATH, p); if (!n) return;
+  lstrcatW(p, L"Abyssus.txt");
+  n = (DWORD)wsprintfW(t, L"\xFEFF%s\r\nschermen: %s\r\nscherpte %d%% (%d ms), %d beelden in %d s\r\nmeldingen over het scherm: %d, vensters vernieuwd: %d\r\ngestopt door: %s",
+    kaart, schermen, stand, tekenduur, nTekeningen, (int)(nu() - t0), nMelding, nHerbouw, oorzaak);
+  const HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); if (f == INVALID_HANDLE_VALUE) return;
+  WriteFile(f, t, n * 2, &n, NULL); CloseHandle(f);
+}
+static void leesVerslag(WCHAR *t, int max)
+{
+  WCHAR p[MAX_PATH + 20]; DWORD n = GetTempPathW(MAX_PATH, p); *t = 0; if (!n) return;
+  lstrcatW(p, L"Abyssus.txt");
+  const HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL); if (f == INVALID_HANDLE_VALUE) return;
+  if (ReadFile(f, t, (DWORD)(max - 1) * 2, &n, NULL)) { t[n / 2] = 0; if (*t == 0xFEFF) *t = ' '; }
+  CloseHandle(f);
+}
+static LONG WINAPI vastgelopen(EXCEPTION_POINTERS *e)
+{
+  wsprintfW(oorzaak, L"een fout, %08lX op %lX", e->ExceptionRecord->ExceptionCode, (ULONG)((ULONG_PTR)e->ExceptionRecord->ExceptionAddress - (ULONG_PTR)GetModuleHandleW(NULL)));
+  verslag(); return EXCEPTION_EXECUTE_HANDLER;
 }
 static FARPROC user32(const char *nm) { return GetProcAddress(GetModuleHandleW(L"user32.dll"), nm); }
 static int formaat(HDC dc)
@@ -629,23 +656,23 @@ static int glStart(void)
 #undef F
   return teken_init();
 }
-static void stop(void) { if (!voorbeeld) klaar = 1; }
+static void stop(const WCHAR *waardoor) { if (!voorbeeld && !klaar) { klaar = 1; lstrcpynW(oorzaak, waardoor, 60); } }
 static LRESULT CALLBACK venster(HWND w, UINT m, WPARAM a, LPARAM b)
 {
   if (!voorbeeld) switch (m) {
     case WM_MOUSEMOVE: {   /* de eerste seconde, en een tikje tegen de tafel, tellen niet */
       POINT p; GetCursorPos(&p);
-      if (!muisOK || nu() - t0 < 1) { muis = p; muisOK = 1; } else if (labs(p.x - muis.x) > 10 || labs(p.y - muis.y) > 10) stop();
+      if (!muisOK || nu() - t0 < 1) { muis = p; muisOK = 1; } else if (labs(p.x - muis.x) > 10 || labs(p.y - muis.y) > 10) stop(L"de muis");
       break; }
-    case WM_LBUTTONDOWN: case WM_RBUTTONDOWN: case WM_MBUTTONDOWN: case WM_XBUTTONDOWN: case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
-    case WM_KEYDOWN: case WM_SYSKEYDOWN: stop(); break;
-    case WM_ACTIVATEAPP: if (!a) stop(); break;
+    case WM_LBUTTONDOWN: case WM_RBUTTONDOWN: case WM_MBUTTONDOWN: case WM_XBUTTONDOWN: case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL: stop(L"een klik"); break;
+    case WM_KEYDOWN: case WM_SYSKEYDOWN: stop(L"een toets"); break;
+    case WM_ACTIVATEAPP: if (!a && nu() - t0 > 2) stop(L"een ander programma"); break;   /* niet door geharrewar bij het starten */
     case WM_SETCURSOR: SetCursor(NULL); return TRUE;
     case WM_SYSCOMMAND: if ((a & 0xFFF0) == SC_SCREENSAVE || (a & 0xFFF0) == SC_CLOSE) return 0; break;
-    case WM_DISPLAYCHANGE: opnieuw = 1; break;   /* scherm erbij, eraf of gedraaid */
+    case WM_DISPLAYCHANGE: opnieuw = 1; wanneer = nu() + 1; nMelding++; break;   /* misschien een scherm erbij, eraf of gedraaid */
   }
-  if (m == WM_ERASEBKGND && gl) return 1;
-  if (m == WM_CLOSE) { klaar = 1; return 0; }
+  if (m == WM_ERASEBKGND && gl && GetWindowLongW(w, GWL_STYLE) & WS_CHILD) return 1;
+  if (m == WM_CLOSE) { if (!klaar) lstrcpyW(oorzaak, L"Windows"); klaar = 1; return 0; }
   return DefWindowProcW(w, m, a, b);
 }
 static double schaalVan(HWND w)
@@ -653,25 +680,51 @@ static double schaalVan(HWND w)
   UINT (WINAPI *dpi)(HWND) = (UINT (WINAPI *)(HWND))(void *)user32("GetDpiForWindow"); const UINT d = dpi ? dpi(w) : 0;
   return d >= 48 ? d / 96.0 : 1;
 }
+/* Over elk scherm komt een gewoon zwart venster, met daarin het venster waarin getekend wordt, één rij beeldpunten
+ * korter. Een OpenGL-venster dat het scherm precies vult, tonen sommige drivers buiten Windows om, en dan flitst het
+ * bureaublad erdoorheen. */
 static void maakVenster(int x, int y, int w, int h)
 {
   if (nBeeld >= MAXBEELD || w < 1 || h < 1) return;
-  Beeld *b = &beeld[nBeeld]; memset(b, 0, sizeof *b);
-  b->venster = CreateWindowExW(ouder ? 0 : WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"Abyssus", L"Abyssus", (ouder ? WS_CHILD : WS_POPUP) | WS_VISIBLE,
-    x, y, w, h, ouder, NULL, prog_h, NULL);
-  if (!b->venster) return;
+  Beeld *b = &beeld[nBeeld]; memset(b, 0, sizeof *b); HWND in = ouder;
+  if (!ouder) {
+    b->achter = in = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"Abyssus", L"Abyssus", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN, x, y, w, h, NULL, NULL, prog_h, NULL);
+    if (!in) return;
+    x = y = 0; if (h > 1) h--;
+  }
+  b->venster = CreateWindowExW(0, L"Abyssus", L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, x, y, w, h, in, NULL, prog_h, NULL);
+  if (!b->venster) { if (b->achter) DestroyWindow(b->achter); return; }
   b->dc = GetDC(b->venster); b->pw = w; b->ph = h; b->schaal = schaalVan(b->venster); b->yaw = nBeeld * 1.1; nBeeld++;
-  UpdateWindow(b->venster);
+  UpdateWindow(in); UpdateWindow(b->venster);
 }
-static BOOL CALLBACK perScherm(HMONITOR s, HDC dc, LPRECT r, LPARAM p) { (void)s; (void)dc; (void)p; maakVenster(r->left, r->top, r->right - r->left, r->bottom - r->top); return TRUE; }
+static void sluit(Beeld *b) { ruimOp(b); DestroyWindow(b->achter ? b->achter : b->venster); }
+static RECT scherm[MAXBEELD]; static int nScherm;
+static BOOL CALLBACK perScherm(HMONITOR s, HDC dc, LPRECT r, LPARAM p)
+{
+  (void)s; (void)dc; (void)p; for (int i = 0; i < nScherm; i++) if (EqualRect(&scherm[i], r)) return TRUE;   /* een gespiegeld scherm telt niet mee */
+  if (nScherm < MAXBEELD) scherm[nScherm++] = *r;
+  return TRUE;
+}
+static int zoekSchermen(void)   /* geeft aan of er iets veranderd is */
+{
+  RECT oud[MAXBEELD]; const int n = nScherm; memcpy(oud, scherm, sizeof oud); nScherm = 0;
+#ifdef PROEF
+  static int keer; const RECT t[3] = { { 0, 0, 800, 912 }, { 800, 200, 1368, 600 }, { 800, 100, 1368, 700 } };
+  if (getenv("TWEE")) { nScherm = 2; scherm[0] = t[0]; scherm[1] = t[getenv("WISSEL") ? 1 + keer++ % 2 : 1]; }
+  else
+#endif
+  EnumDisplayMonitors(NULL, NULL, perScherm, 0);
+  return n != nScherm || memcmp(oud, scherm, (size_t)n * sizeof *oud);
+}
 static void maakVensters(void)
 {
   if (ouder) { RECT r; GetClientRect(ouder, &r); maakVenster(0, 0, r.right, r.bottom); return; }
-#ifdef PROEF
-  if (getenv("TWEE")) { maakVenster(0, 0, 800, 912); maakVenster(800, 200, 568, 400); return; }
-#endif
-  EnumDisplayMonitors(NULL, NULL, perScherm, 0);
-  if (nBeeld) { SetForegroundWindow(beeld[0].venster); SetFocus(beeld[0].venster); }
+  *schermen = 0;
+  for (int i = 0; i < nScherm; i++) {
+    const RECT *r = &scherm[i]; maakVenster(r->left, r->top, r->right - r->left, r->bottom - r->top);
+    if (nBeeld && i < 4) wsprintfW(schermen + lstrlenW(schermen), L"%s%dx%d (%d%%)", i ? L", " : L"", r->right - r->left, r->bottom - r->top, (int)(beeld[nBeeld - 1].schaal * 100 + .5));
+  }
+  if (nBeeld) { SetForegroundWindow(beeld[0].achter); SetFocus(beeld[0].achter); }
 }
 static void gelijkLopen(int aan)   /* wachten op het scherm; bij meer schermen alleen op het eerste */
 {
@@ -772,6 +825,7 @@ static void kwaliteit(double t, double ft, double cpu)   /* seconden: nu, sinds 
 static void tekenAlles(double fade)
 {
   for (int i = 0; i < nBeeld; i++) if (beeld[i].st && wglMakeCurrent(beeld[i].dc, rc)) { teken(&beeld[i], 0, fade); SwapBuffers(beeld[i].dc); }
+  nTekeningen++; stand = (int)(100 * effDPR(&beeld[0], niveau) / effDPR(&beeld[0], 0) + .5);
 }
 static double tekentijd(void)
 {
@@ -782,23 +836,27 @@ static void proefmeting(void)   /* achter het zwarte begin: meteen een stand kie
 {
   updateView(0); gelijkLopen(0);
   for (const double t = nu(); nu() - t < 0.4;) tekentijd();   /* de grafische kaart eerst op gang laten komen */
-  int l; while (tekentijd() > 0.011 && (l = naastNiveau(1)) >= 0) zetNiveau(l);
-  gelijkLopen(1);
+  double t; int l; while ((t = tekentijd()) > 0.011 && (l = naastNiveau(1)) >= 0) zetNiveau(l);
+  tekenduur = (int)(t * 1000 + .5); nTekeningen = 0; gelijkLopen(1);
 }
 static void draai(void)
 {
-  double vorig = nu(), acc = 0; const double start = vorig; MSG m;
+  double vorig = nu(), acc = 0; const double start = vorig; MSG m; int voor = 0;
   while (!klaar) {
     while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) klaar = 1; TranslateMessage(&m); DispatchMessageW(&m); }
     if (klaar || (ouder && !IsWindow(ouder))) break;
-    if (opnieuw) {   /* de schermen zijn veranderd: nieuwe vensters, dezelfde wereld */
-      Beeld oud[MAXBEELD]; const int n = nBeeld; memcpy(oud, beeld, sizeof oud);
-      opnieuw = 0; muisOK = 0; t0 = nu(); wglMakeCurrent(hulpdc, rc);
-      nBeeld = 0; maakVensters();   /* eerst de nieuwe, dan pas de oude weg: zo blijft hij op de voorgrond */
-      for (int i = 0; i < n; i++) { ruimOp(&oud[i]); DestroyWindow(oud[i].venster); }
-      if (!nBeeld) { opnieuw = 1; Sleep(500); continue; }   /* even geen enkel scherm */
-      if (!koppel()) break;
-      vorig = nu();
+    if (!ouder && !voor && nu() - t0 > 2) { voor = 1; if (GetForegroundWindow() != beeld[0].achter) SetForegroundWindow(beeld[0].achter); }   /* voor het toetsenbord */
+    if (opnieuw && nu() > wanneer) {   /* Windows meldt ook een andere verversing of kleurinstelling: alleen iets doen als de schermen echt anders zijn */
+      opnieuw = 0;
+      if (zoekSchermen()) {
+        Beeld oud[MAXBEELD]; const int n = nBeeld; memcpy(oud, beeld, sizeof oud);
+        muisOK = 0; wglMakeCurrent(hulpdc, rc); nHerbouw++;
+        nBeeld = 0; maakVensters();   /* eerst de nieuwe, dan pas de oude weg: zo blijft hij op de voorgrond */
+        for (int i = 0; i < n; i++) sluit(&oud[i]);
+        if (!nBeeld) { opnieuw = 1; wanneer = 0; nScherm = 0; Sleep(500); continue; }   /* even geen enkel scherm */
+        if (!koppel()) break;
+        vorig = nu(); verslag();
+      }
     }
     const double t = nu(), ft = t - vorig, dt = klem(ft, 0, 0.1); vorig = t;
     acc += dt; int s = (int)floor(acc * SPS + 0.3); if (s > 2) s = 2;   /* 60 stappen per seconde, hoe snel het scherm ook is */
@@ -892,8 +950,11 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE hp, LPSTR regel, int toon)
   if ((regel = strstr(GetCommandLineA(), " /f "))) return film(regel);
 #endif
   if (wat != 's' && wat != 'p') {
-    MessageBoxW(IsWindow(bij) ? bij : NULL, L"Abyssus 1.0.1 heeft geen instellingen.\n\nDe camera cirkelt om de diepte en reist af en toe een poosje mee met een vorm. "
-      L"Om de vier minuten krijgt de wereld nieuwe regels.\n\nBeweeg de muis, klik of druk op een toets om te stoppen.", L"Abyssus", MB_OK | MB_ICONINFORMATION);
+    WCHAR t[1500], v[900]; leesVerslag(v, 900);
+    lstrcpyW(t, L"Abyssus 1.0.2 heeft geen instellingen.\n\nDe camera cirkelt om de diepte en reist af en toe een poosje mee met een vorm. "
+      L"Om de vier minuten krijgt de wereld nieuwe regels.\n\nBeweeg de muis, klik of druk op een toets om te stoppen.");
+    if (*v) { lstrcatW(t, L"\n\nDe laatste keer:\n"); lstrcatW(t, v + (*v == ' ')); }
+    MessageBoxW(IsWindow(bij) ? bij : NULL, t, L"Abyssus", MB_OK | MB_ICONINFORMATION);
     return 0;
   }
   if (wat == 'p') {
@@ -905,11 +966,14 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE hp, LPSTR regel, int toon)
   }
   WNDCLASSW k = { .style = CS_OWNDC, .lpfnWndProc = venster, .hInstance = h, .hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH), .lpszClassName = L"Abyssus" };
   RegisterClassW(&k); k.lpfnWndProc = DefWindowProcW; k.lpszClassName = L"AbyssusHulp"; RegisterClassW(&k);
+  SetUnhandledExceptionFilter(vastgelopen);
   t0 = nu(); if (!voorbeeld) ShowCursor(FALSE);
-  maakVensters(); begin();
+  zoekSchermen(); maakVensters(); begin();
   gl = nBeeld && glStart() && koppel();
-  if (gl) { proefmeting(); draai(); wglMakeCurrent(NULL, NULL); wglDeleteContext(rc); }
+  if (gl) { wsprintfW(kaart, L"%.90hs, OpenGL %.50hs", glGetString(GL_RENDERER), glGetString(GL_VERSION)); proefmeting(); }
+  verslag();
+  if (gl) { draai(); wglMakeCurrent(NULL, NULL); wglDeleteContext(rc); }
   else zonderGL();
-  if (!voorbeeld) ShowCursor(TRUE);
+  verslag(); if (!voorbeeld) ShowCursor(TRUE);
   return 0;
 }
