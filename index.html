@@ -188,7 +188,7 @@ function setup(card){
     const nw=cv.clientWidth||300,nh=cv.clientHeight||158;
     if(nw===w&&nh===h)return;   // only the window changed (a phone's address bar): play on
     w=nw;h=nh;cv.width=w*dpr;cv.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.fillStyle="#05060a";ctx.fillRect(0,0,w,h);init();
+    ctx.fillStyle="#05060a";ctx.fillRect(0,0,w,h);init();return true;
   }
   function init(){
     P=[];E={};
@@ -347,8 +347,11 @@ function due(ft){
 }
 function boot(){
   document.querySelectorAll("a.card").forEach(c=>sims.push(setup(c)));
+  if(reduce){   // a standing picture, and a new one once the window has settled at another width
+    const still=s=>{for(let i=0;i<90;i++){s.step();s.draw(1);}};let t;
+    addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(()=>sims.forEach(s=>{if(s.resize())still(s);}),200);});
+    sims.forEach(still);return;}
   addEventListener("resize",()=>sims.forEach(s=>s.resize()));
-  if(reduce){sims.forEach(s=>{for(let i=0;i<90;i++){s.step();s.draw(1);}});return;}
   let last=performance.now();
   requestAnimationFrame(function loop(t){
     requestAnimationFrame(loop);
