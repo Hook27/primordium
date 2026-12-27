@@ -241,7 +241,11 @@ Every world except Vivarium carries the same kit:
   frames come clearly faster is taken back and not tried again for five minutes: then something else sets
   the pace, such as a browser that saves the battery at 30 frames a second. When the processor is the
   bottleneck it says once that fewer particles will help. Save PNG always renders at full resolution.
-- **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free. Separation grows the closer two birds come and cohesion fades there, so a flock keeps its birds apart instead of collapsing; the roost pulls rather than steers, so a flock can wheel around it.
+- **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free. Separation grows the closer two birds come and cohesion fades there, so a flock keeps its birds apart instead of collapsing; the roost pulls rather than steers, so a flock can wheel around it. A television that opens it is sent on to
+  [sturnus-tv.html](sturnus-tv.html): the same flock of 1800 birds, step for step, in JavaScript that Chrome 47 (in
+  Samsung sets of 2017) still understands, computed in a thread of its own and drawn with WebGL 1. Every four minutes it
+  flies in another way under another sky, and the falcon comes by now and then. *OK* on the remote control gives full
+  screen, and after that another sky.
 
 Pure vanilla JavaScript and the Canvas / WebGL2 / Web Audio APIs. Nothing else.
 
