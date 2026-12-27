@@ -205,7 +205,7 @@ function clock(dt){
 // The enlarging goes in two turns, first along and then up and down. All places are worked out in the vertex program, one
 // strip for every column or row of the field, for the chip of a television is not precise enough for it. That chip gets
 // the ants of two states and works out where in between each of them is, so the page has no hand in it.
-var gl=null,G={},mid=null,tex=[],bAt=[],bStrip,bCorner,bIndex,bThing,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
+var gl=null,G={},mid=null,tex=[],bAt=[],bStrip,bCorner,bIndex,bThing,flip=1,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
 var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
 var VS_BIG=["precision highp float;",
   "attribute vec3 aC;uniform float uN,uUp;",   // which gap between two source pixels, which side of it, which end across; source pixels along; the second turn
@@ -234,10 +234,10 @@ var VS_THING=["precision highp float;",   // a corner; place and heading; half t
   "  gl_Position=vec4(p.x/uSize.x*2.-1.,1.-p.y/uSize.y*2.,0.,1.);",
   "}"].join("\n");
 var VS_ANT=["precision highp float;",   // place in one state; place and heading in the next, and how quick, below zero with a crumb
-  "attribute vec2 aC;attribute vec4 aP;attribute float aS;uniform float uF;uniform vec4 uCell;uniform vec3 uKind;varying vec4 vP;varying vec2 vS;",
+  "attribute vec2 aC;attribute vec4 aP;attribute float aS;uniform float uF,uFlip;uniform vec4 uCell;uniform vec3 uKind;varying vec4 vP;varying vec2 vS;",
   "void main(){",
   "  float k=aS*uKind.x;vS=vec2(uKind.y*k,uKind.z)*uCell.w;vec2 p=mix(aC,aP.xy,uF)*uCell.xy;",
-  "  float s=2.*(vS.x+vS.y+1.);vP=vec4(aP.zw,-aP.w,aP.z)*s;gl_PointSize=max(s,1.);",
+  "  float s=2.*(vS.x+vS.y+1.);vP=vec4(aP.z,aP.w*uFlip,-aP.w,aP.z*uFlip)*s;gl_PointSize=max(s,1.);",
   "  gl_Position=k>0.?vec4(p.x*2.-1.,1.-p.y*2.,0.,1.):vec4(2.,2.,2.,1.);",   // the other kind waits for its own turn
   "}"].join("\n");
 var FS_ANT=["varying vec4 vP;varying vec2 vS;uniform vec3 uCol;",   // a short line with round ends
@@ -274,6 +274,15 @@ function target(w,h,f){   // a texture to draw in, w x h pixels
 }
 function drop(o){if(o){gl.deleteTexture(o.t);gl.deleteFramebuffer(o.f);}}
 function buffer(kind,data,use){var b=gl.createBuffer();gl.bindBuffer(kind,b);gl.bufferData(kind,data,use);return b;}
+// Which way up a chip draws a point differs, and it matters for something that looks a certain way. One point of four by
+// four pixels tells: in the lowest row its second coordinate should be near the end.
+function upright(any){
+  var p=program("attribute vec4 aC;void main(){gl_PointSize=4.;gl_Position=vec4(0.,0.,0.,1.)+aC*0.;}","void main(){gl_FragColor=vec4(gl_PointCoord,0.,1.);}");
+  var t=target(4,4,gl.NEAREST),d=new Uint8Array(4);
+  gl.viewport(0,0,4,4);gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,any);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.POINTS,0,1);gl.readPixels(1,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,d);drop(t);gl.deleteProgram(p);
+  return d[0]>32&&d[1]<128?-1:1;
+}
 function makeGL(){
   var o={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false},x;
   gl=cv.getContext("webgl",o)||cv.getContext("experimental-webgl",o);
@@ -287,7 +296,7 @@ function makeGL(){
   for(i=0;i<ix.length;i++)ix[i]=((i/6)|0)*4+[0,1,2,2,1,3][i%6];
   bCorner=buffer(gl.ARRAY_BUFFER,c,gl.STATIC_DRAW);bIndex=buffer(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);
   bThing=buffer(gl.ARRAY_BUFFER,things.byteLength,gl.DYNAMIC_DRAW);
-  gl.disable(gl.DITHER);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enableVertexAttribArray(0);mid=null;
+  gl.disable(gl.DITHER);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enableVertexAttribArray(0);flip=upright(bCorner);mid=null;
   for(i=0;i<2;i++){tex[i]={t:gl.createTexture(),step:-1,w:0,h:0};bAt[i]={b:buffer(gl.ARRAY_BUFFER,NMAX*20,gl.DYNAMIC_DRAW),step:-1};}
   resize();
 }
@@ -342,7 +351,7 @@ function draw(s,e,f,light){   // f: how far between the states s and e
   gl.uniform3f(G.disc.u.uFall,0.95,0.55,0.5);show(0,1,12,light);
   gl.uniform3f(G.disc.u.uFall,0.55,1-Math.min(0.5,H/ph/(5*u)),0.55);show(1,2,-1,light);
   gl.uniform3f(G.disc.u.uFall,0.95,0.6,0.4);show(2,many,15,light);
-  gl.useProgram(G.ant);gl.uniform1f(G.ant.u.uF,f);gl.uniform4f(G.ant.u.uCell,1/w,1/h,0,ph/H);ants(s,false);ants(e,true);
+  gl.useProgram(G.ant);gl.uniform1f(G.ant.u.uF,f);gl.uniform1f(G.ant.u.uFlip,flip);gl.uniform4f(G.ant.u.uCell,1/w,1/h,0,ph/H);ants(s,false);ants(e,true);
   gl.uniform3f(G.ant.u.uKind,1,2.4,0.7);colour(G.ant,6,light);gl.drawArrays(gl.POINTS,0,e[8]);      // the scouts, and over them
   gl.uniform3f(G.ant.u.uKind,-1,2.6,1.05);colour(G.ant,9,light);gl.drawArrays(gl.POINTS,0,e[8]);    // those that carry a crumb
   gl.disable(gl.BLEND);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);
