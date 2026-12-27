@@ -205,6 +205,12 @@ Every world except Vivarium carries the same kit:
   minutes. *OK* on the remote control gives full screen, and after that another world.
 - **Primordium II** — the same force law in its continuum limit, entirely on the GPU (WebGL2): each species deposits a density field, the fields are blurred to the interaction radius, and every particle surfs their gradients in a fragment shader. Rendered with HDR trails and a two-level bloom pyramid. Scales to hundreds of thousands of particles. On a GPU that cannot keep up it sheds nearly half of them after four seconds and says so, unless you set their number yourself; if that makes no clear difference they all come back.
 - **Lenia** — Bert Chan's continuous cellular automaton on the GPU: a polar-sampled ring kernel convolved in a fragment shader, a Gaussian growth function, bicubic upscaling and HDR bloom. The Orbium preset plants the authentic published creature; the dish reseeds itself after extinctions.
+- **Formica on a television** — a television that opens it is sent on to [formica-tv.html](formica-tv.html): the
+  same step, maps and presets, ant for ant, in JavaScript that Chrome 47 (in Samsung sets of 2017) still understands,
+  computed in a thread of its own and drawn with WebGL 1. The story of a colony is soon told: scouts swarm out, roads
+  to the food appear, and the shortest of them remain. So there it goes at half speed with five times as much food,
+  and after 28 to 44 seconds another colony starts on another map. *OK* on the remote control gives full screen, and
+  after that another colony.
 - **Mycelia / Formica** — agents reading & depositing onto diffusing scent fields (separable box-blur + evaporation), rendered by tone-mapping the field.
 - **Mycelia on a television** — a television that opens it is sent on to [mycelia-tv.html](mycelia-tv.html): the
   same 14000 crawlers and rules in JavaScript that Chrome 47 (in Samsung sets of 2017) still understands, computed in

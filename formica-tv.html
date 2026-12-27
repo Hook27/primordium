@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Formica TV · ant colony</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Cdefs%3E%3CradialGradient%20id='g'%3E%3Cstop%20offset='0'%20stop-color='%23e2613a'%20stop-opacity='.45'/%3E%3Cstop%20offset='1'%20stop-color='%23e2613a'%20stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%2305060a'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='14'%20fill='url(%23g)'/%3E%3Ccircle%20cx='16.00'%20cy='6.70'%20r='2.7'%20fill='%23e2613a'/%3E%3Ccircle%20cx='22.58'%20cy='9.42'%20r='2.7'%20fill='%23e2613a'/%3E%3Ccircle%20cx='25.30'%20cy='16.00'%20r='2.7'%20fill='%23e2613a'/%3E%3Ccircle%20cx='22.58'%20cy='22.58'%20r='2.7'%20fill='%23e2613a'/%3E%3Ccircle%20cx='16.00'%20cy='25.30'%20r='2.7'%20fill='%23e2613a'/%3E%3Ccircle%20cx='9.42'%20cy='22.58'%20r='2.7'%20fill='%23e2613a'/%3E%3Ccircle%20cx='6.70'%20cy='16.00'%20r='2.7'%20fill='%23e2613a'/%3E%3Ccircle%20cx='9.42'%20cy='9.42'%20r='2.7'%20fill='%23e2613a'/%3E%3Ccircle%20cx='16.0'%20cy='13.6'%20r='2.3'%20fill='%23efa893'/%3E%3Ccircle%20cx='13.9'%20cy='17.4'%20r='2.3'%20fill='%23efa893'/%3E%3Ccircle%20cx='18.1'%20cy='17.4'%20r='2.3'%20fill='%23efa893'/%3E%3C/svg%3E">
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#000;color:#dfe6f0;
+    font-family:Menlo,Consolas,"DejaVu Sans Mono",monospace}
+  #c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
+  #t{position:fixed;left:4%;bottom:6%;font-size:26px;line-height:1.5;text-shadow:0 0 8px #000,0 0 2px #000;
+    pointer-events:none;transition:opacity 1s;-webkit-transition:opacity 1s}
+  #t h1{margin:0;font-size:32px;font-weight:400;letter-spacing:.3em;color:#e2613a}
+  #t p{margin:0}
+  #i{font-size:18px;color:#9fb0c0}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A leaderless ant colony finds the shortest roads to its food by scent"></canvas>
+<div id="t"><h1>FORMICA</h1><p id="h"></p><p id="i"></p></div>
+<script>
+"use strict";
+// Formica for the browser of a television. That browser is as old as the set: one from 2017 has Chrome 47 inside. Hence
+// the old-fashioned JavaScript, and plain WebGL 1 without anything a set might lack. The floor is as large as that of
+// formica.html, 330 cells long, and drawn as if the screen were the window of a small laptop, so that the ants can be seen
+// from a couch. There is no panel, for a remote control only has OK. The story of a colony is soon told: scouts swarm out,
+// roads to the food appear, and the shortest of them remain. So the world goes at half the speed of formica.html, the
+// piles hold five times as much, and before the food is gone another colony starts on another map. What the ants do, the
+// maps of the seeds, the presets and the looks are those of formica.html.
+var MOST=330,NMAX=6000,H=640,C={w:MOST,h:186,food:5};        // the longest side of the floor; ants at most; the height of the view; the floor in cells and how rich it is
+var HEAD=16,PILES=120,ANTS=HEAD+PILES*3,LAST=(ANTS+NMAX*5)*4;   // a state: 16 numbers, the piles of food, five numbers for every ant,
+var BYTES=LAST+MOST*MOST*4;                                    // and then the picture of the scent
+function rand32(){return (Math.random()*4294967296)>>>0;}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function now(){return window.performance&&performance.now?performance.now():Date.now();}
+function el(id){return document.getElementById(id);}
+
+// ---- maps, presets and colours: those of formica.html ----
+var sets=[   // a preset: seconds on the screen; ants; angle and reach of the senses, turn, speed, wander, what stays of the scent, how far it spreads
+  ["forage",40,2500,[0.5,9,0.45,1,0.35,0.95,0.5]],
+  ["highway",44,2500,[0.5,12,0.35,1,0.12,0.985,0.3]],
+  ["swarm",28,6000,[0.5,9,0.45,1,0.35,0.95,0.5]],
+  ["frenzy",38,2500,[0.5,9,0.8,2.1,0.9,0.92,0.7]],
+  ["scatter",44,2500,[0.5,9,0.45,1.4,1,0.88,0.9]]
+];
+var pals=[   // the way home, the way to food, a scout, one that carries, the nest, food
+  [0.25,0.45,1.00, 0.60,1.00,0.30, 0.85,0.75,0.55, 0.92,1.00,0.45, 0.89,0.36,0.22, 0.60,0.92,0.23],   // earth
+  [1.00,0.45,0.12, 1.00,0.82,0.25, 0.95,0.70,0.40, 1.00,0.92,0.42, 0.92,0.27,0.12, 1.00,0.80,0.22],   // ember
+  [0.30,0.65,1.00, 0.55,0.95,1.00, 0.80,0.88,1.00, 0.70,1.00,1.00, 0.42,0.72,1.00, 0.60,0.95,1.00],   // ice
+  [1.00,0.20,0.85, 0.20,1.00,0.85, 1.00,0.62,0.95, 0.62,1.00,0.92, 1.00,0.22,0.60, 0.30,1.00,0.82],   // neon
+  [0.45,0.50,0.56, 0.90,0.92,1.00, 0.72,0.74,0.78, 1.00,1.00,1.00, 0.62,0.64,0.68, 0.86,0.89,0.96]    // mono
+];
+var seed=0,set=-1,pal=-1,cols=null,world_=0,dim=1,due=false;
+function other(was){return was<0?0:(was+1+Math.floor(Math.random()*4))%5;}   // one of five, and never the same twice in a row
+function another(){seed=rand32();set=other(set);pal=other(pal);worldT=sets[set][1];world_++;due=true;}
+function rules(){return {world:world_,seed:seed,n:sets[set][2],set:sets[set][3],cols:pals[pal].slice(0,6),w:C.w,h:C.h};}
+function veil(dt,s){   // the light goes down, and comes up again over the new colony
+  if(due){if((dim-=dt/0.7)<=0){dim=0;due=false;cols=pals[pal];send(rules());}}
+  else if(s[4]===world_)dim=Math.min(1,dim+dt/1.5);
+}
+
+// ---- the colony, in a thread of its own: the step of formica.html ----
+// Two scents lie on the floor. A scout leaves the scent of home and follows that of food; one that carries a crumb leaves
+// the scent of food and follows that of home. Both spread and evaporate. Every buffer that comes in goes back with the
+// next state in it.
+function world(port,C){
+  var PI=Math.PI,TAU=PI*2,T=0.3333333,DROP=4,GAIN=0.12*512,HEAD=16,ANTS=HEAD+360,LAST=(ANTS+6000*5)*4;
+  var w=0,h=0,n=0,home=null,food=null,tmp=null,S=null,cols=null,nx=0,ny=0,piles=[],number=0,stepN=0,tidy=0,rng=(Math.random()*4294967296)|0;
+  var X=new Float32Array(6000),Y=new Float32Array(6000),A=new Float32Array(6000),mode=new Uint8Array(6000),res=new Float32Array(6000);
+  var pace=new Float32Array(6000),nose=new Float32Array(6000),TONE=new Uint8Array(4097);
+  function clock(){return typeof performance!=="undefined"&&performance.now?performance.now():Date.now();}
+  function rnd(){rng=Math.imul(rng,1664525)+1013904223|0;return (rng>>>0)/4294967296;}
+  function map(s){   // a seed gives the same nest and the same piles of food as in formica.html
+    var a=s||1,i,px,py,t,q,least=(w*0.18)*(w*0.18);
+    function r(){a=a+0x6D2B79F5|0;q=Math.imul(a^a>>>15,1|a);q=q+Math.imul(q^q>>>7,61|q)^q;return((q^q>>>14)>>>0)/4294967296;}
+    nx=w*(0.35+0.30*r());ny=h*(0.35+0.30*r());piles=[];
+    for(i=5+(r()*5|0);i>0;i--){
+      t=0;do{px=w*(0.07+0.86*r());py=h*(0.07+0.86*r());t++;}while((px-nx)*(px-nx)+(py-ny)*(py-ny)<least&&t<8);
+      piles.push({x:px,y:py,a:(200+(r()*320|0))*C.food});
+    }
+  }
+  function spawn(){   // the whole colony at the nest, every ant a little different
+    for(var i=0;i<n;i++){
+      X[i]=nx+(rnd()-0.5)*6;Y[i]=ny+(rnd()-0.5)*6;A[i]=rnd()*TAU;mode[i]=0;res[i]=1;
+      pace[i]=0.7+rnd()*0.6;nose[i]=0.7+rnd()*0.7;
+    }
+    home=new Float32Array(w*h);food=new Float32Array(w*h);tmp=new Float32Array(w*h);
+  }
+  function size(nw,nh){   // the whole colony moves along with the window
+    var fx=nw/w,fy=nh/h,ow=w,oh=h,i;
+    function stretch(f){var g=new Float32Array(nw*nh),x,y;
+      for(y=0;y<nh;y++)for(x=0;x<nw;x++)g[y*nw+x]=f[((y+0.5)*oh/nh|0)*ow+((x+0.5)*ow/nw|0)];return g;}
+    w=nw;h=nh;if(!home)return;
+    home=stretch(home);food=stretch(food);tmp=new Float32Array(w*h);nx*=fx;ny*=fy;
+    for(i=0;i<n;i++){X[i]*=fx;Y[i]*=fy;}
+    for(i=0;i<piles.length;i++){piles[i].x*=fx;piles[i].y*=fy;}
+  }
+  function steer(a,to,rate){var d=to-a;while(d>PI)d-=TAU;while(d<-PI)d+=TAU;if(d>rate)d=rate;else if(d<-rate)d=-rate;return a+d;}
+  function step(){
+    var sa=S[0],sd=S[1],ts=S[2],sp=S[3],wn=S[4],W=w,H=h,P=piles.length,f,i,m,a,x,y,F,L,R,q,r,e,p,b,bd,dx,dy,d2,mx,my;
+    for(i=0;i<n;i++){
+      m=mode[i];a=A[i];x=X[i];y=Y[i];f=m?home:food;
+      q=(x+Math.cos(a)*sd)|0;r=(y+Math.sin(a)*sd)|0;if(q<0)q=0;else if(q>=W)q=W-1;if(r<0)r=0;else if(r>=H)r=H-1;F=f[r*W+q];
+      q=(x+Math.cos(a-sa)*sd)|0;r=(y+Math.sin(a-sa)*sd)|0;if(q<0)q=0;else if(q>=W)q=W-1;if(r<0)r=0;else if(r>=H)r=H-1;L=f[r*W+q];
+      q=(x+Math.cos(a+sa)*sd)|0;r=(y+Math.sin(a+sa)*sd)|0;if(q<0)q=0;else if(q>=W)q=W-1;if(r<0)r=0;else if(r>=H)r=H-1;R=f[r*W+q];
+      if(F>=L&&F>=R){}else if(F<L&&F<R)a+=rnd()<0.5?-ts:ts;else if(L>R)a-=ts;else if(R>L)a+=ts;
+      a+=(rnd()-0.5)*wn;
+      if(m===0){                                     // a scout: is there food nearby?
+        b=-1;bd=14*nose[i];bd*=bd;
+        for(p=0;p<P;p++){e=piles[p];if(e.a<=0)continue;dx=e.x-x;dy=e.y-y;d2=dx*dx+dy*dy;if(d2<bd){bd=d2;b=p;}}
+        if(b>=0){
+          e=piles[b];a=steer(a,Math.atan2(e.y-y,e.x-x),ts*2);
+          if(bd<16){e.a--;mode[i]=1;res[i]=1;a+=PI+(rnd()-0.5);}
+        }
+      }else{                                         // one that carries: is the nest nearby?
+        dx=nx-x;dy=ny-y;d2=dx*dx+dy*dy;
+        if(d2<784){a=steer(a,Math.atan2(dy,dx),ts*2);if(d2<81){mode[i]=0;res[i]=1;a+=PI+(rnd()-0.5);}}
+      }
+      mx=x+Math.cos(a)*sp*pace[i];my=y+Math.sin(a)*sp*pace[i];
+      if(mx<1){mx=1;a=PI-a;}else if(mx>W-1){mx=W-1;a=PI-a;}
+      if(my<1){my=1;a=-a;}else if(my>H-1){my=H-1;a=-a;}
+      X[i]=mx;Y[i]=my;A[i]=a;r=res[i];
+      if(r>0){q=(my|0)*W+(mx|0);if(mode[i]===0)home[q]+=DROP*r;else food[q]+=DROP*r;res[i]=r-0.0026;}
+    }
+    stepN++;if(++tidy>60){tidy=0;for(p=piles.length-1;p>=0;p--)if(piles[p].a<=0)piles.splice(p,1);}
+  }
+  function spread(f){   // walls all around: at the edge a cell counts itself, or scent would leak to the far side
+    var keep=S[5],dif=S[6],od=1-dif,W=w,x,y,r,e,up,dn;
+    for(y=0;y<h;y++){
+      r=y*W;e=r+W-1;tmp[r]=(f[r]+f[r]+f[r+1])*T;tmp[e]=(f[e-1]+f[e]+f[e])*T;
+      for(x=r+1;x<e;x++)tmp[x]=(f[x-1]+f[x]+f[x+1])*T;
+    }
+    for(y=0;y<h;y++){
+      r=y*W;up=y===0?0:-W;dn=y===h-1?0:W;
+      for(x=r;x<r+W;x++)f[x]=(f[x]*od+(tmp[x+up]+tmp[x]+tmp[x+dn])*T*dif)*keep;
+    }
+  }
+  function write(b,ms){
+    var o=new Float32Array(b,0,LAST/4),c=new Uint8Array(b,LAST),N=w*h,i,q,p,e,g=GAIN,a,d,r;
+    var r0=cols[0]*g,g0=cols[1]*g,b0=cols[2]*g,r1=cols[3]*g,g1=cols[4]*g,b1=cols[5]*g;
+    o[0]=stepN;o[2]=w;o[3]=h;o[4]=number;o[5]=nx;o[6]=ny;o[8]=n;q=HEAD;p=0;
+    for(i=0;i<piles.length&&p<120;i++){e=piles[i];if(e.a>0){o[q++]=e.x;o[q++]=e.y;o[q++]=e.a;p++;}}
+    o[7]=p;q=ANTS;
+    for(i=0;i<n;i++){o[q++]=X[i];o[q++]=Y[i];o[q++]=Math.cos(A[i]);o[q++]=Math.sin(A[i]);o[q++]=mode[i]?-pace[i]:pace[i];}
+    for(p=0,i=0;p<N;p++,i+=4){
+      a=home[p];d=food[p];
+      r=a*r0+d*r1;c[i]=TONE[r<4096?r|0:4096];r=a*g0+d*g1;c[i+1]=TONE[r<4096?r|0:4096];r=a*b0+d*b1;c[i+2]=TONE[r<4096?r|0:4096];c[i+3]=255;
+    }
+    return o;
+  }
+  for(var i=0;i<=4096;i++)TONE[i]=Math.round(255*(1-Math.exp(-i/512)));
+  port.onmessage=function(e){
+    var d=e.data,t,o;
+    if(d.w&&(d.w!==w||d.h!==h))size(d.w,d.h);
+    if(d.world&&d.world!==number){number=d.world;n=d.n;S=d.set;cols=d.cols;map(d.seed);spawn();}
+    if(d.buf){t=clock();step();spread(home);spread(food);o=write(d.buf);o[1]=clock()-t;port.postMessage(d.buf,[d.buf]);}
+  };
+}
+
+// ---- the thread, and the world's clock ----
+// Up to nine states are on their way, so the page only has to move smoothly from one to the next. How fast the world's
+// time goes follows from how many of them lie ready: 30 steps a second if the set can, and otherwise as fast as it
+// can. Four in hand carry it over the moments when the processor is needed elsewhere. A state begins with the number of
+// the step and the milliseconds it took.
+var POOL=9,READY=4,thread=null,port=null,Q=[],spare=[],tau=0,pace=40,ahead=READY,tempo=0,stepMs=0;
+function send(m){if(thread)thread.postMessage(m,m.buf?[m.buf]:[]);else if(port)port.onmessage({data:m});}
+function got(b){Q.push(new Float32Array(b));}
+function here(){   // no workers: the same function, on the page itself
+  if(port)return;
+  if(thread){thread.terminate();thread=null;}
+  port={postMessage:got};Q=[];spare=[];tau=0;
+  for(var i=0;i<POOL;i++)spare.push(new ArrayBuffer(BYTES));
+  world(port,C);send(rules());
+}
+function startWorld(){
+  try{
+    thread=new Worker(URL.createObjectURL(new Blob(["("+world+")(self,"+JSON.stringify(C)+")"],{type:"text/javascript"})));
+    thread.onmessage=function(e){got(e.data);};thread.onerror=here;
+    send(rules());for(var i=0;i<POOL;i++)send({buf:new ArrayBuffer(BYTES)});
+  }catch(e){here();}
+  setTimeout(function(){if(!Q.length)here();},4000);
+}
+function clock(dt){
+  if(port&&spare.length)send({buf:spare.pop()});   // at most one step a frame
+  if(!Q.length)return false;
+  if(!tau){   // begin with four in hand, at the pace the first of them suggest
+    if(Q.length<READY)return false;
+    for(var i=0,ms=1e9;i<Q.length;i++)ms=Math.min(ms,Q[i][1]);
+    tau=Q[0][0];pace=clamp(700/ms,10,30);tempo=pace;
+  }
+  var end=Q[Q.length-1][0],t0=tau;
+  ahead+=(end-tau-ahead)*(1-Math.exp(-dt/0.12));
+  pace=clamp(pace+(ahead-READY)*0.4*dt,4,30);
+  tau=Math.min(end,tau+clamp(pace+(ahead-READY)*1.5,0,30)*dt);
+  if(dt>0)tempo+=((tau-t0)/dt-tempo)*(1-Math.exp(-dt/1.5));
+  while(Q.length>1&&tau>=Q[1][0]){
+    var o=Q.shift();stepMs+=(o[1]-stepMs)*0.05;
+    if(thread)send({buf:o.buffer});else spare.push(o.buffer);
+  }
+  return true;
+}
+
+// ---- drawing: the scent enlarged as smoothly as a browser does it, and over it the nest, the food and the ants ----
+// The enlarging goes in two turns, first along and then up and down. All places are worked out in the vertex program, one
+// strip for every column or row of the field, for the chip of a television is not precise enough for it.
+var gl=null,G={},mid=null,tex=[],bStrip,bCorner,bIndex,bThing,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
+var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
+var VS_BIG=["precision highp float;",
+  "attribute vec3 aC;uniform float uN,uUp;",   // which gap between two source pixels, which side of it, which end across; source pixels along; the second turn
+  "varying float vT;varying vec2 vA,vB,vC,vD;",
+  "vec2 at(float k){float a=(aC.x+k)/uN;return uUp>.5?vec2(aC.z,a):vec2(a,aC.z);}",
+  "void main(){",
+  "  float a=(aC.x+aC.y-.5)/uN;vT=aC.y;vA=at(-1.5);vB=at(-.5);vC=at(.5);vD=at(1.5);",
+  "  gl_Position=uUp>.5?vec4(aC.z*2.-1.,1.-2.*a,0.,1.):vec4(a*2.-1.,aC.z*2.-1.,0.,1.);",
+  "}"].join("\n");
+var CUBE=["varying float vT;varying vec2 vA,vB,vC,vD;",   // the weights of a browser that enlarges a picture smoothly (Mitchell and Netravali)
+  "float far(float t){return .05556+t*(-.5+t*(.83333-.38889*t));}",
+  "float near(float t){return .88889+t*t*(1.16667*t-2.);}",""].join("\n");
+var FS_ALONG=CUBE+["uniform sampler2D uA,uB;uniform float uF;",
+  "vec3 at(vec2 p){return mix(texture2D(uA,p).rgb,texture2D(uB,p).rgb,uF);}",
+  "void main(){gl_FragColor=vec4(at(vA)*far(vT)+at(vB)*near(vT)+at(vC)*near(1.-vT)+at(vD)*far(1.-vT),1.);}"].join("\n");
+var FS_UP=CUBE+["uniform sampler2D uA;uniform float uLight;",
+  "void main(){",
+  "  vec3 c=texture2D(uA,vA).rgb*far(vT)+texture2D(uA,vB).rgb*near(vT)+texture2D(uA,vC).rgb*near(1.-vT)+texture2D(uA,vD).rgb*far(1.-vT);",
+  "  gl_FragColor=vec4(c*uLight,1.);",
+  "}"].join("\n");
+var VS_THING=["precision highp float;",   // a corner; place and heading; half the length and half the width in units
+  "attribute vec2 aC;attribute vec4 aP;attribute vec2 aS;uniform vec3 uSize;varying vec2 vP;varying vec2 vS;",
+  "void main(){",
+  "  vS=aS*uSize.z;vP=aC*(vS+vec2(vS.y,0.)+1.);",
+  "  vec2 p=aP.xy*uSize.z+aP.zw*vP.x+vec2(-aP.w,aP.z)*vP.y;",
+  "  gl_Position=vec4(p.x/uSize.x*2.-1.,1.-p.y/uSize.y*2.,0.,1.);",
+  "}"].join("\n");
+var FS_ANT=["varying vec2 vP;varying vec2 vS;uniform vec3 uCol;",   // a short line with round ends
+  "void main(){gl_FragColor=vec4(uCol,clamp(vS.y+.5-length(vec2(max(abs(vP.x)-vS.x,0.),vP.y)),0.,1.));}"].join("\n");
+var FS_DISC=["varying vec2 vP;varying vec2 vS;uniform vec3 uCol;uniform vec3 uFall;",   // how dense in the middle, how far out the bend is and how dense there
+  "void main(){",
+  "  float r=length(vP)/vS.y;",
+  "  gl_FragColor=vec4(uCol,r<uFall.y?mix(uFall.x,uFall.z,r/uFall.y):uFall.z*clamp((1.-r)/(1.-uFall.y),0.,1.));",
+  "}"].join("\n");
+function program(vs,fs){
+  var p=gl.createProgram(),src=[vs,PREC+fs],i,s;
+  for(i=0;i<2;i++){
+    s=gl.createShader(i?gl.FRAGMENT_SHADER:gl.VERTEX_SHADER);gl.shaderSource(s,src[i]);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)&&!gl.isContextLost())throw new Error("shader: "+gl.getShaderInfoLog(s));
+    gl.attachShader(p,s);
+  }
+  gl.bindAttribLocation(p,0,"aC");gl.bindAttribLocation(p,1,"aP");gl.bindAttribLocation(p,2,"aS");gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error("program: "+gl.getProgramInfoLog(p));
+  p.u={};for(i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS)-1;i>=0;i--){
+    s=gl.getActiveUniform(p,i).name;p.u[s.replace("[0]","")]=gl.getUniformLocation(p,s);}
+  return p;
+}
+function target(w,h,f){   // a texture to draw in, w x h pixels
+  var t=gl.createTexture(),b=gl.createFramebuffer(),c=gl.TEXTURE_2D;
+  gl.bindTexture(c,t);gl.texImage2D(c,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(c,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(c,gl.TEXTURE_MAG_FILTER,f);
+  gl.texParameteri(c,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(c,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,b);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,c,t,0);
+  gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  return {t:t,f:b,w:w,h:h};
+}
+function drop(o){if(o){gl.deleteTexture(o.t);gl.deleteFramebuffer(o.f);}}
+function buffer(kind,data,use){var b=gl.createBuffer();gl.bindBuffer(kind,b);gl.bufferData(kind,data,use);return b;}
+function makeGL(){
+  var o={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false},x;
+  gl=cv.getContext("webgl",o)||cv.getContext("experimental-webgl",o);
+  if(!gl)throw new Error("no WebGL");
+  x=gl.getExtension("WEBGL_debug_renderer_info");if(x)gpu=" &nbsp;·&nbsp; "+gl.getParameter(x.UNMASKED_RENDERER_WEBGL);
+  G.along=program(VS_BIG,FS_ALONG);G.up=program(VS_BIG,FS_UP);G.ant=program(VS_THING,FS_ANT);G.disc=program(VS_THING,FS_DISC);
+  var s=[],c=new Float32Array(MANY*8),ix=new Uint16Array(MANY*6),i,j;
+  for(i=0;i<=MOST;i++)for(j=0;j<6;j++)s.push(i,[0,1,0,0,1,1][j],[0,0,1,1,0,1][j]);
+  bStrip=buffer(gl.ARRAY_BUFFER,new Float32Array(s),gl.STATIC_DRAW);
+  for(i=0;i<c.length;i++)c[i]=[-1,-1,1,-1,-1,1,1,1][i%8];
+  for(i=0;i<ix.length;i++)ix[i]=((i/6)|0)*4+[0,1,2,2,1,3][i%6];
+  bCorner=buffer(gl.ARRAY_BUFFER,c,gl.STATIC_DRAW);bIndex=buffer(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);
+  bThing=buffer(gl.ARRAY_BUFFER,things.byteLength,gl.DYNAMIC_DRAW);
+  gl.disable(gl.DITHER);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enableVertexAttribArray(0);mid=null;
+  for(i=0;i<2;i++)tex[i]={t:gl.createTexture(),step:-1,w:0,h:0};
+  resize();
+}
+function resize(){
+  var iw=Math.max(1,window.innerWidth),ih=Math.max(1,window.innerHeight),s=LV[lv]*Math.min(window.devicePixelRatio||1,1080/ih),w=C.w,h=C.h;
+  pw=Math.max(16,Math.round(iw*s));ph=Math.max(16,Math.round(ih*s));cv.width=pw;cv.height=ph;s=MOST/Math.max(iw,ih);
+  C.w=Math.max(16,Math.round(iw*s));C.h=Math.max(16,Math.round(ih*s));if(w!==C.w||h!==C.h)send({w:C.w,h:C.h});
+  if(gl){drop(mid);mid=null;}
+}
+function texture(o){   // the texture with this state; the one after it goes in the other
+  var q=tex[o[0]%2],c=gl.TEXTURE_2D,b;gl.bindTexture(c,q.t);
+  if(q.step===o[0])return;
+  b=new Uint8Array(o.buffer,LAST,o[2]*o[3]*4);q.step=o[0];
+  if(q.w===o[2]&&q.h===o[3]){gl.texSubImage2D(c,0,0,0,q.w,q.h,gl.RGBA,gl.UNSIGNED_BYTE,b);return;}
+  q.w=o[2];q.h=o[3];gl.texImage2D(c,0,gl.RGBA,q.w,q.h,0,gl.RGBA,gl.UNSIGNED_BYTE,b);
+  gl.texParameteri(c,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(c,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.texParameteri(c,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(c,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+}
+function pass(p,to,w,h,n,up){   // one of the two turns
+  gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(p);
+  gl.uniform1f(p.u.uN,n);gl.uniform1f(p.u.uUp,up);gl.uniform1i(p.u.uA,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bStrip);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+}
+var MANY=NMAX+PILES+2,things=new Float32Array(MANY*24),many=0;   // ants, piles, the nest and its hole
+function thing(x,y,a,b,l,d){for(var i=0,o=many++*24;i<4;i++){things[o++]=x;things[o++]=y;things[o++]=a;things[o++]=b;things[o++]=l;things[o++]=d;}}
+function show(p,from,to,k,light){   // the things from .. to in one colour of the palette
+  if(to<=from)return;
+  gl.useProgram(p);gl.uniform3f(p.u.uSize,pw,ph,ph/H);gl.uniform3f(p.u.uCol,k<0?0:cols[k]*light,k<0?0:cols[k+1]*light,k<0?0:cols[k+2]*light);
+  gl.drawElements(gl.TRIANGLES,(to-from)*6,gl.UNSIGNED_SHORT,from*12);
+}
+function draw(s,e,f,light){   // f: how far between the states s and e
+  var w=e[2],h=e[3],u=H*pw/ph/w,v=H/h,i,k,q,n=e[8],scouts,food,all;light*=dim;   // u and v: how large a cell is
+  if(s[4]!==e[4]||s[2]!==w||s[3]!==h){s=e;f=0;}   // nothing in between two colonies
+  if(!mid||mid.h!==h){drop(mid);mid=target(pw,h,gl.NEAREST);}
+  gl.activeTexture(gl.TEXTURE1);texture(e);gl.activeTexture(gl.TEXTURE0);texture(s);
+  pass(G.along,mid,pw,h,w,0);gl.uniform1i(G.along.u.uB,s===e?0:1);gl.uniform1f(G.along.u.uF,f);gl.drawArrays(gl.TRIANGLES,0,(w+1)*6);
+  gl.bindTexture(gl.TEXTURE_2D,mid.t);
+  pass(G.up,null,pw,ph,h,1);gl.uniform1f(G.up.u.uLight,light);gl.drawArrays(gl.TRIANGLES,0,(h+1)*6);
+  many=0;thing(e[5]*u,e[6]*v,1,0,0,26*u);thing(e[5]*u,e[6]*v,1,0,0,5*u);   // the nest and its hole
+  for(i=0;i<e[7];i++){q=HEAD+i*3;thing(e[q]*u,e[q+1]*v,1,0,0,Math.min(34,(3+Math.sqrt(e[q+2]))*1.1));}
+  food=many;
+  for(k=0;k<2;k++){
+    for(i=0,q=ANTS;i<n;i++,q+=5)if(e[q+4]<0===k>0)
+      thing((s[q]+(e[q]-s[q])*f)*u,(s[q+1]+(e[q+1]-s[q+1])*f)*v,e[q+2],e[q+3],k?-2.6*e[q+4]:2.4*e[q+4],k?1.05:0.7);
+    if(!k)scouts=many;
+  }
+  all=many;gl.bindBuffer(gl.ARRAY_BUFFER,bThing);gl.bufferSubData(gl.ARRAY_BUFFER,0,things.subarray(0,many*24));
+  gl.enable(gl.BLEND);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(1,4,gl.FLOAT,false,24,0);gl.vertexAttribPointer(2,2,gl.FLOAT,false,24,16);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bCorner);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,bIndex);
+  gl.useProgram(G.disc);
+  gl.uniform3f(G.disc.u.uFall,0.95,0.55,0.5);show(G.disc,0,1,12,light);
+  gl.uniform3f(G.disc.u.uFall,0.55,1-Math.min(0.5,H/ph/(5*u)),0.55);show(G.disc,1,2,-1,light);
+  gl.uniform3f(G.disc.u.uFall,0.95,0.6,0.4);show(G.disc,2,food,15,light);
+  show(G.ant,food,scouts,6,light);show(G.ant,scouts,all,9,light);
+  gl.disable(gl.BLEND);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);
+}
+
+// ---- sharpness: as many pixels as the set can draw smoothly ----
+// Tried out behind black at the start, from the middle up or down. If the drawing becomes too heavy later on, it goes
+// a step coarser. After a minute without trouble it tries a step finer, and if that proves too heavy, again after ten.
+// A step coarser that does not help is taken back: then the drawing is not what holds things up. A set for which even
+// the coarsest is too heavy shows every other picture: an even 30 a second looks calmer than 40 with gaps.
+var LV=[1,0.8,0.667,0.5,0.375],lv=2,half=false,phase=0,frames=0,sum=0,took=[],good=-1,start=0;
+var slow=0,was=0,noDown=0,noUp=60,sinceUp=1e9;
+function level(l){lv=l;resize();frames=-4;sum=0;took=[];}
+function smooth(){   // 50 or 60 pictures a second, and fewer than one in eight skipped
+  var n=took.length,mid=took.sort(function(a,b){return a-b;})[n>>1],late=0,i;
+  for(i=0;i<n;i++)if(took[i]>1.5*mid)late++;
+  took=[];return mid<21.5&&late*8<n;
+}
+function tryOut(ft){
+  if(++frames<=0)return;
+  sum+=Math.min(ft,100);took.push(ft);if(phase?frames<24&&(sum<700||frames<5):frames<36&&sum<3000)return;
+  var avg=sum/frames,ok=smooth();frames=sum=0;
+  if(phase===0){phase=1;return;}   // the first ones count for nothing: starting up takes its time
+  if(ok){good=lv;if(lv>0&&!start){level(lv-1);return;}}
+  else if(good>=0)level(good);
+  else if(lv<4){start=start||avg;level(lv+1);return;}
+  else if(avg>0.9*start)level(2);           // not the drawing, but a browser that never goes any faster
+  else half=avg>21.5&&avg<30;
+  phase=2;
+}
+function keepUp(ft,dt){
+  noDown-=dt;noUp-=dt;sinceUp+=dt;if(ft>500||++frames<=0)return;
+  sum+=ft;took.push(ft);if(sum<2000)return;
+  var avg=sum/frames,ok=smooth();frames=sum=0;
+  if(was){if(avg>0.93*was){level(lv-1);noDown=3600;}was=0;return;}
+  slow=(half?avg>40:!ok)?slow+1:0;
+  if(slow>1&&noDown<=0&&(lv<4||!half&&avg>21.5&&avg<30)){
+    slow=0;noUp=sinceUp<15?600:60;
+    if(lv<4){was=avg;level(lv+1);}else half=true;
+  }else if(!slow&&noUp<=0&&(half||lv>0)){
+    sinceUp=0;noUp=60;
+    if(half)half=false;else level(lv-1);
+  }
+}
+
+// ---- the page: the text, the one button, the loop ----
+var last=0,odd=false,fade=0,lostT=0,textT=1e9,infoT=0,every=20,broken=false,tried=false,pressed=0,atX=0,atY=0,gpu="";
+var worldT=0;
+function isFull(){var d=document;return !!(d.fullscreenElement||d.webkitFullscreenElement||d.webkitCurrentFullScreenElement);}
+function canFull(){var e=document.documentElement;
+  return e.requestFullscreen||e.webkitRequestFullscreen||e.webkitRequestFullScreen||e.mozRequestFullScreen||null;}
+function wake(s){textT=s;el("t").style.opacity=1;cv.style.cursor="";info();}
+function info(){
+  var ua=navigator.userAgent,b=/Chrome\/(\d+)/.exec(ua)||/Version\/([\d.]+)/.exec(ua);
+  el("h").innerHTML=broken?"":canFull()&&!isFull()&&!tried?"OK &nbsp;full screen":"OK &nbsp;another world";
+  if(!broken)el("i").innerHTML=["seed "+seed.toString(36)+" "+sets[set][0],Math.round(1000/every)+" pictures and "+Math.round(tempo)+" steps a second",
+    pw+" x "+ph+(half?" half":""),stepMs.toFixed(1)+" ms",(b?"Chrome "+b[1]:"")+gpu].join(" &nbsp;·&nbsp; ");
+}
+function trouble(e){   // on a television nobody can look under the bonnet, so it says what is wrong
+  broken=true;textT=1e9;el("t").style.opacity=1;el("h").innerHTML="";
+  el("i").innerHTML="Formica cannot run here: "+(e&&e.message||e)+"<br>"+navigator.userAgent;
+}
+function press(){
+  var f=canFull(),p,t=now();
+  if(broken||t-pressed<700)return;   // some sets report one press as a key and as a click
+  pressed=t;
+  if(f&&!isFull()&&!tried){tried=true;try{p=f.call(document.documentElement);if(p&&p["catch"])p["catch"](function(){});}catch(e){}}
+  else{another();tried=!isFull();}
+  stayOn();wake(5);
+}
+function stayOn(){   // newer browsers can be asked to keep the screen on
+  try{if(navigator.wakeLock)navigator.wakeLock.request("screen")["catch"](function(){});}catch(e){}
+}
+function frame(t){
+  if(broken)return;
+  raf(frame);
+  try{picture(typeof t==="number"?t:now());}catch(e){trouble(e);}
+}
+function picture(t){
+  if(half&&phase===2&&(odd=!odd))return;
+  var ft=t-last,dt=clamp(ft/1000,0,0.1),s,e;last=t;
+  if(!clock(dt))return;
+  if(!gl||gl.isContextLost()){lost(ft/1000);return;}
+  if(lostT){lostT=0;if(textT<=0)wake(3);}
+  if((worldT-=dt)<=0)another();
+  veil(dt,Q[0]);
+  if(phase<2)tryOut(ft);else{keepUp(ft,dt);fade=Math.min(1,fade+dt/2.5);if(fade<1&&textT>1e8)wake(9);}
+  s=Q[0];e=Q.length>1?Q[1]:s;draw(s,e,e===s?0:clamp(tau-s[0],0,1),fade*fade*(3-2*fade));
+  if(ft>0&&ft<1000)every+=(ft-every)*0.03;
+  if(textT>0){
+    textT-=ft/1000;
+    if(textT<=0){el("t").style.opacity=0;cv.style.cursor="none";}
+    else if((infoT-=dt)<0){infoT=0.5;info();}
+  }
+}
+// A set may take the graphics chip away at any time, or not give it at all for a while. The world plays on in its own
+// thread, so only the drawing has to start again: when the chip is given back, or else on a new canvas, tried every ten
+// seconds for as long as it takes.
+function startDrawing(){
+  cv.addEventListener("webglcontextlost",function(e){e.preventDefault();},false);
+  cv.addEventListener("webglcontextrestored",startAgain,false);
+  startAgain();
+}
+function startAgain(){
+  try{makeGL();}
+  catch(e){
+    if(gl&&!gl.isContextLost()){trouble(e);return;}
+    gl=null;textT=0;el("t").style.opacity=1;el("h").innerHTML="";
+    el("i").innerHTML="No graphics chip to draw with (WebGL). Trying again.<br>"+navigator.userAgent;
+  }
+}
+function lost(sec){
+  if((lostT+=sec)<4)return;
+  lostT=-6;
+  var c=cv.cloneNode(false);cv.parentNode.replaceChild(c,cv);cv=c;startDrawing();
+}
+function raf(f){(window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(g){setTimeout(function(){g(now());},16);}).call(window,f);}
+try{
+  resize();another();due=false;cols=pals[pal];
+  window.addEventListener("resize",resize,false);
+  document.addEventListener("click",press,false);
+  document.addEventListener("keydown",function(e){if(e.keyCode===13||e.keyCode===32){e.preventDefault();press();}},false);
+  document.addEventListener("mousemove",function(e){   // the pointer brings the text back, if it really moves
+    if(textT<4&&phase===2&&(Math.abs(e.clientX-atX)>2||Math.abs(e.clientY-atY)>2))wake(4);atX=e.clientX;atY=e.clientY;},false);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)stayOn();},false);
+  document.addEventListener("fullscreenchange",function(){tried=false;},false);
+  document.addEventListener("webkitfullscreenchange",function(){tried=false;},false);
+  info();startDrawing();startWorld();stayOn();raf(frame);
+}catch(e){trouble(e);}
+</script>
+</body>
+</html>
