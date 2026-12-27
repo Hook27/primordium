@@ -26,7 +26,7 @@
 // mycelia.html: 14000 crawlers in three strains on a field 340 cells long. There is no panel, for a remote control only
 // has OK. A culture is at its best while it grows and thins out in the end to a few straight strands, so before that a new
 // one is sown, with other rules and other colours. What the crawlers do, the presets and the looks are those of mycelia.html.
-var K=3,MOST=340,C={n:14000,w:MOST,h:191};                    // strains; the longest side of the field; crawlers, and the field
+var K=3,MOST=340,C={n:14000,w:MOST,h:191,most:540};           // strains; the longest side of the field; crawlers, the field, and the most scent that shows
 var BYTES=16+MOST*MOST*4;                                      // a state: step, milliseconds, width and height, and then the picture
 function rand32(){return (Math.random()*4294967296)>>>0;}
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
@@ -34,7 +34,7 @@ function now(){return window.performance&&performance.now?performance.now():Date
 function el(id){return document.getElementById(id);}
 
 // ---- rules and colours: those of mycelia.html, where a seed gives the same rules ----
-var mat=[],seed=0,name="",pal=-1,set=-1,turn=0,cols=[];
+var mat=[],seed=0,name="",pal=-1,set=-1,turn=0,cols=[],aim=[];
 var usual=[0.4,9,0.55,1,0.9,1];                                // angle and reach of the senses, turn, speed, what stays of the scent, how far it spreads
 var sets=[   // a preset: what a strain makes of its own scent, of the next one and of the rest; its settings; and how many seconds it lives
   ["web",1,-0.2,-0.2,[0.5,9,0.55,1,0.9,1],35],
@@ -67,20 +67,23 @@ function another(){   // by turns rules from a seed and one of the presets
     p=sets[set=set<0?Math.floor(Math.random()*5):other(set)];name=p[0];worldT=p[5];
     for(i=0;i<K;i++)for(j=0;j<K;j++)mat[i*K+j]=i===j?p[1]:j===(i+1)%K?p[2]:p[3];
   }else{genSeed(rand32());name="seed "+seed.toString(36)+"-"+K;worldT=42;}
-  pal=other(pal);cols=[];for(i=0;i<K;i++)cols=cols.concat(pals[pal](i));
+  pal=other(pal);aim=[];for(i=0;i<K;i++)aim=aim.concat(pals[pal](i));
   o=rules();o.sow=true;send(o);
 }
-function rules(){return {mat:mat,set:turn%2?usual:sets[set][4],cols:cols,w:C.w,h:C.h};}
+function rules(){return {mat:mat,set:turn%2?usual:sets[set][4],w:C.w,h:C.h};}
 
 // ---- the culture, in a thread of its own ----
 // Every crawler smells ahead, to its left and to its right, turns to where it likes the scent most, takes a step and
 // leaves a drop of its own scent. The scent spreads and evaporates. Every buffer that comes in goes back with the next
 // state in it. It is the step of mycelia.html, but a crawler keeps its heading as a direction instead of an angle, so
-// that nothing has to be looked up in sines and cosines.
+// that nothing has to be looked up in sines and cosines. The memory of a television is slow, so everything that must be
+// done to the field is done in one round, and crawlers that are near each other stand near each other in memory too.
 function world(port,C){
-  var n=C.n,K=3,DROP=5,GAIN=0.06*512,JIT=0.12,T=0.3333333,w=0,h=0,f=null,tmp=null,stepN=0,mat=null,S=null,cols=null,to=null,rng=(Math.random()*4294967296)|0;
+  var n=C.n,K=3,DROP=5,JIT=0.12,T=0.3333333,w=0,h=0,f=null,stepN=0,mat=null,S=null,rng=(Math.random()*4294967296)|0;
   var X=new Float32Array(n),Y=new Float32Array(n),U=new Float32Array(n),V=new Float32Array(n),kind=new Uint8Array(n);
-  var TONE=new Uint8Array(4097),old=null,glow=0;   // the scent of the culture before, which nobody smells any more, and how much of it still shows
+  var X2=new Float32Array(n),Y2=new Float32Array(n),U2=new Float32Array(n),V2=new Float32Array(n),kind2=new Uint8Array(n),count=null;
+  var LAST=C.most*32-1,CODE=new Uint8Array(LAST+1),above=null,here=null,below=null,first=null,mixed=null;
+  var old=null,glow=0;                                          // the scent of the culture before, which nobody smells any more, and how much of it still shows
   function clock(){return typeof performance!=="undefined"&&performance.now?performance.now():Date.now();}
   function rnd(){rng=Math.imul(rng,1664525)+1013904223|0;return (rng>>>0)/4294967296;}
   function sow(i,w,h){var a=rnd()*6.2832;X[i]=rnd()*w;Y[i]=rnd()*h;U[i]=Math.cos(a);V[i]=Math.sin(a);}
@@ -91,11 +94,21 @@ function world(port,C){
       for(y=0;y<nh;y++)for(x=0;x<nw;x++){q=(((y+0.5)*h/nh|0)*w+((x+0.5)*w/nw|0))*K;for(c=0;c<K;c++)g[(y*nw+x)*K+c]=f[q+c];}
       for(i=0;i<n;i++){X[i]*=nw/w;Y[i]*=nh/h;}
     }
-    w=nw;h=nh;f=g;old=null;tmp=new Float32Array(w*h*K);
+    w=nw;h=nh;f=g;old=null;q=w*K;count=new Int32Array(h+2);
+    above=new Float32Array(q);here=new Float32Array(q);below=new Float32Array(q);first=new Float32Array(q);mixed=new Float32Array(q);
+  }
+  function order(){   // the crawlers in a row by the height at which they are
+    var i,y,d,t;
+    for(y=0;y<h+2;y++)count[y]=0;
+    for(i=0;i<n;i++)count[(Y[i]|0)+1]++;
+    for(y=1;y<h+2;y++)count[y]+=count[y-1];
+    for(i=0;i<n;i++){d=count[Y[i]|0]++;X2[d]=X[i];Y2[d]=Y[i];U2[d]=U[i];V2[d]=V[i];kind2[d]=kind[i];}
+    t=X;X=X2;X2=t;t=Y;Y=Y2;Y2=t;t=U;U=U2;U2=t;t=V;V=V2;V2=t;t=kind;kind=kind2;kind2=t;
   }
   function step(){
     var sd=S[1],ca=Math.cos(S[0])*sd,sa=Math.sin(S[0])*sd,ct=Math.cos(S[2]),st=Math.sin(S[2]),sp=S[3];
     var i,s,x,y,u,v,p,q,gx,gy,m0,m1,m2,F,L,R,t,d,e;
+    if(stepN%16===0)order();
     for(i=0;i<n;i++){
       s=kind[i];x=X[i];y=Y[i];u=U[i];v=V[i];m0=mat[s*K];m1=mat[s*K+1];m2=mat[s*K+2];
       gx=x+u*sd;gy=y+v*sd;if(gx<0)gx+=w;else if(gx>=w)gx-=w;if(gy<0)gy+=h;else if(gy>=h)gy-=h;
@@ -113,37 +126,35 @@ function world(port,C){
     }
     stepN++;
   }
-  function spread(){   // the scent goes to the cells around, and some of it evaporates
-    var keep=S[4],dif=S[5],od=1-dif,W3=w*K,x,y,r,up,dn,l=W3-K;
+  function along(y,to){   // of every cell of a row the mean with those beside it
+    var W3=w*K,r=y*W3,l=W3-K,x,g=f,t=T,p=r+K;
+    for(x=0;x<K;x++){to[x]=(g[r+l+x]+g[r+x]+g[r+x+K])*t;to[l+x]=(g[r+l+x-K]+g[r+l+x]+g[r+x])*t;}
+    for(x=K;x<l;x++,p++)to[x]=(g[p-3]+g[p]+g[p+3])*t;
+  }
+  function fade(r,a,b,c){   // the scent goes to the cells around, and some of it evaporates
+    var W3=w*K,keep=S[4],q=S[5]*T*keep,x,g=f;keep*=1-S[5];
+    for(x=0;x<W3;x++,r++)g[r]=g[r]*keep+(a[x]+b[x]+c[x])*q;
+  }
+  function write(v,q,o,p){   // a row of the picture: how much there is of each strain, on a scale that is fine where there is little
+    var e=p+w,a,b,c,m=LAST,d=CODE;
+    for(;p<e;p++,q+=3){a=(v[q]*32)|0;b=(v[q+1]*32)|0;c=(v[q+2]*32)|0;o[p]=d[a<m?a:m]|d[b<m?b:m]<<8|d[c<m?c:m]<<16|-16777216;}
+  }
+  function spread(b){
+    var o=new Int32Array(b,16),W3=w*K,x,y,r,t;
+    along(h-1,above);along(0,here);for(x=0;x<W3;x++)first[x]=here[x];   // the field has no edge: above the first row is the last
+    if(old&&(glow*=0.94)<0.0005)old=null;                               // the culture before dies away
     for(y=0;y<h;y++){
-      r=y*W3;
-      for(x=0;x<K;x++){tmp[r+x]=(f[r+l+x]+f[r+x]+f[r+x+K])*T;tmp[r+l+x]=(f[r+l+x-K]+f[r+l+x]+f[r+x])*T;}
-      for(x=r+K;x<r+l;x++)tmp[x]=(f[x-K]+f[x]+f[x+K])*T;
-    }
-    for(y=0;y<h;y++){
-      r=y*W3;up=(y===0?h-1:y-1)*W3-r;dn=(y===h-1?0:y+1)*W3-r;
-      for(x=r;x<r+W3;x++)f[x]=(f[x]*od+(tmp[x+up]+tmp[x]+tmp[x+dn])*T*dif)*keep;
+      r=y*W3;if(y<h-1)along(y+1,below);
+      fade(r,above,here,y<h-1?below:first);
+      if(old){for(x=0;x<W3;x++)mixed[x]=f[r+x]+old[r+x]*glow;write(mixed,0,o,y*w);}else write(f,r,o,y*w);
+      t=above;above=here;here=below;below=t;
     }
   }
-  function write(b){   // the picture: every strain its colour, and more scent more light, never too much
-    var o=new Uint8Array(b,16),N=w*h,p,q=0,i=0,a,c,d,r,g=GAIN,v=f;
-    if(old){for(p=0;p<N*K;p++)tmp[p]=f[p]+old[p]*glow;v=tmp;if((glow*=0.94)<0.0005)old=null;}   // the culture before dies away
-    var r0=cols[0]*g,g0=cols[1]*g,b0=cols[2]*g,r1=cols[3]*g,g1=cols[4]*g,b1=cols[5]*g,r2=cols[6]*g,g2=cols[7]*g,b2=cols[8]*g;
-    for(p=0;p<N;p++){
-      a=v[q];c=v[q+1];d=v[q+2];q+=3;
-      r=a*r0+c*r1+d*r2;o[i]=TONE[r<4096?r|0:4096];
-      r=a*g0+c*g1+d*g2;o[i+1]=TONE[r<4096?r|0:4096];
-      r=a*b0+c*b1+d*b2;o[i+2]=TONE[r<4096?r|0:4096];o[i+3]=255;i+=4;
-    }
-  }
-  for(var i=0;i<=4096;i++)TONE[i]=Math.round(255*(1-Math.exp(-i/512)));
+  for(var i=0;i<=LAST;i++)CODE[i]=Math.round(255/7.5*Math.log(1+(i+0.5)/96)/Math.LN2);
   port.onmessage=function(e){
     var d=e.data,i,t,o;
-    if(d.mat){mat=d.mat;S=d.set;to=d.cols;if(!cols)cols=to.slice();if(d.w!==w||d.h!==h)size(d.w,d.h);if(d.sow&&stepN){old=f;glow=1;f=new Float32Array(w*h*K);for(i=0;i<n;i++)sow(i,w,h);}}
-    if(d.buf){
-      t=clock();for(i=0;i<9;i++)cols[i]+=(to[i]-cols[i])*0.0083;   // the colours change over in a few seconds
-      step();spread();write(d.buf);o=new Float32Array(d.buf,0,4);o[0]=stepN;o[1]=clock()-t;o[2]=w;o[3]=h;port.postMessage(d.buf,[d.buf]);
-    }
+    if(d.mat){mat=d.mat;S=d.set;if(d.w!==w||d.h!==h)size(d.w,d.h);if(d.sow&&stepN){old=f;glow=1;f=new Float32Array(w*h*K);for(i=0;i<n;i++)sow(i,w,h);}}
+    if(d.buf){t=clock();step();spread(d.buf);o=new Float32Array(d.buf,0,4);o[0]=stepN;o[1]=clock()-t;o[2]=w;o[3]=h;port.postMessage(d.buf,[d.buf]);}
   };
 }
 
@@ -190,11 +201,15 @@ function clock(dt){
   return true;
 }
 
-// ---- drawing: the field enlarged, as smoothly as a browser does it ----
+// ---- drawing: the field in its colours, and then enlarged, as smoothly as a browser does it ----
+// Every strain has its colour, and more scent gives more light, never too much. Then the picture grows to the size of the screen.
 // In two turns, first along and then up and down, both between two states. All places are worked out in the vertex
 // program, one strip for every column or row of the field, for the chip of a television is not precise enough for it.
-var gl=null,G={},mid=null,tex=[],bStrip,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
+var gl=null,G={},mid=null,tex=[],bStrip,bTri,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
 var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
+var VS_FULL="attribute vec2 aC;varying vec2 vUv;void main(){vUv=aC*.5+.5;gl_Position=vec4(aC,0.,1.);}";
+var FS_INK=["varying vec2 vUv;uniform sampler2D uA;uniform mat3 uInk;",   // the scale of the thread undone, the strains mixed, the light bent
+  "void main(){gl_FragColor=vec4(1.-exp(-uInk*(exp2(texture2D(uA,vUv).rgb*7.5)-1.)),1.);}"].join("\n");
 var VS_BIG=["precision highp float;",
   "attribute vec3 aC;uniform float uN,uUp;",   // which gap between two source pixels, which side of it, which end across; source pixels along; the second turn
   "varying float vT;varying vec2 vA,vB,vC,vD;",
@@ -243,12 +258,13 @@ function makeGL(){
   gl=cv.getContext("webgl",o)||cv.getContext("experimental-webgl",o);
   if(!gl)throw new Error("no WebGL");
   x=gl.getExtension("WEBGL_debug_renderer_info");if(x)gpu=" &nbsp;·&nbsp; "+gl.getParameter(x.UNMASKED_RENDERER_WEBGL);
-  G.along=program(VS_BIG,FS_ALONG);G.up=program(VS_BIG,FS_UP);
+  G.ink=program(VS_FULL,FS_INK);G.along=program(VS_BIG,FS_ALONG);G.up=program(VS_BIG,FS_UP);
   var s=[],i,j;
   for(i=0;i<=MOST;i++)for(j=0;j<6;j++)s.push(i,[0,1,0,0,1,1][j],[0,0,1,1,0,1][j]);
   bStrip=buffer(gl.ARRAY_BUFFER,new Float32Array(s),gl.STATIC_DRAW);
   gl.disable(gl.DITHER);gl.enableVertexAttribArray(0);mid=null;
-  for(i=0;i<2;i++)tex[i]={t:gl.createTexture(),step:-1,w:0,h:0};
+  bTri=buffer(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  for(i=0;i<2;i++)tex[i]={t:gl.createTexture(),step:-1,ink:null};
   resize();
 }
 function resize(){
@@ -257,14 +273,18 @@ function resize(){
   C.w=Math.max(16,Math.round(iw*s));C.h=Math.max(16,Math.round(ih*s));if((w!==C.w||h!==C.h)&&mat.length)send(rules());
   if(gl){drop(mid);mid=null;}
 }
-function texture(o){   // the texture with this state; the one after it goes in the other
-  var q=tex[o[0]%2],c=gl.TEXTURE_2D,b;gl.bindTexture(c,q.t);
-  if(q.step===o[0])return;
-  b=new Uint8Array(o.buffer,16,o[2]*o[3]*4);q.step=o[0];
-  if(q.w===o[2]&&q.h===o[3]){gl.texSubImage2D(c,0,0,0,q.w,q.h,gl.RGBA,gl.UNSIGNED_BYTE,b);return;}
-  q.w=o[2];q.h=o[3];gl.texImage2D(c,0,gl.RGBA,q.w,q.h,0,gl.RGBA,gl.UNSIGNED_BYTE,b);
-  gl.texParameteri(c,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(c,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
-  gl.texParameteri(c,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(c,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+function ready(o){   // the field of this state in its colours; that of the state after it goes in the other
+  var q=tex[o[0]%2],w=o[2],h=o[3],c=gl.TEXTURE_2D,b,i,m=[];if(q.step===o[0])return q.ink.t;
+  q.step=o[0];b=new Uint8Array(o.buffer,16,w*h*4);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(c,q.t);
+  if(q.ink&&q.ink.w===w&&q.ink.h===h)gl.texSubImage2D(c,0,0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,b);
+  else{
+    drop(q.ink);q.ink=target(w,h,gl.NEAREST);gl.bindTexture(c,q.t);gl.texImage2D(c,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,b);
+    gl.texParameteri(c,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(c,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.texParameteri(c,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(c,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  }
+  for(i=0;i<9;i++)m[i]=cols[i]*0.18;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,q.ink.f);gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(G.ink);gl.uniform1i(G.ink.u.uA,0);gl.uniformMatrix3fv(G.ink.u.uInk,false,m);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bTri);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);return q.ink.t;
 }
 function pass(p,to,w,h,n,up){   // one of the two turns
   gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(p);
@@ -272,9 +292,9 @@ function pass(p,to,w,h,n,up){   // one of the two turns
   gl.bindBuffer(gl.ARRAY_BUFFER,bStrip);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
 }
 function draw(s,e,f,light){   // f: how far between the states s and e
-  var w=e[2],h=e[3];
+  var w=e[2],h=e[3],a=ready(s),b=ready(e);
   if(!mid||mid.h!==h){drop(mid);mid=target(pw,h,gl.NEAREST);}
-  gl.activeTexture(gl.TEXTURE1);texture(e);gl.activeTexture(gl.TEXTURE0);texture(s);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,b);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,a);
   pass(G.along,mid,pw,h,w,0);gl.uniform1i(G.along.u.uB,1);gl.uniform1f(G.along.u.uF,f);gl.drawArrays(gl.TRIANGLES,0,(w+1)*6);
   gl.bindTexture(gl.TEXTURE_2D,mid.t);
   pass(G.up,null,pw,ph,h,1);gl.uniform1f(G.up.u.uLight,light);gl.drawArrays(gl.TRIANGLES,0,(h+1)*6);
@@ -360,6 +380,7 @@ function picture(t){
   if(!gl||gl.isContextLost()){lost(ft/1000);return;}
   if(lostT){lostT=0;if(textT<=0)wake(3);}
   if((worldT-=dt)<=0)another();
+  for(var i=0;i<9;i++)cols[i]+=(aim[i]-cols[i])*(1-Math.exp(-dt/2));
   if(phase<2)tryOut(ft);else{keepUp(ft,dt);fade=Math.min(1,fade+dt/2.5);if(fade<1&&textT>1e8)wake(9);}
   s=Q[0];e=Q.length>1?Q[1]:s;draw(s,e,e===s?0:clamp(tau-s[0],0,1),fade*fade*(3-2*fade));
   if(ft>0&&ft<1000)every+=(ft-every)*0.03;
@@ -392,7 +413,8 @@ function lost(sec){
 }
 function raf(f){(window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(g){setTimeout(function(){g(now());},16);}).call(window,f);}
 try{
-  resize();another();
+  resize();another();cols=aim.slice();
+
   window.addEventListener("resize",resize,false);
   document.addEventListener("click",press,false);
   document.addEventListener("keydown",function(e){if(e.keyCode===13||e.keyCode===32){e.preventDefault();press();}},false);
