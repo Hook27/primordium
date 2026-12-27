@@ -161,6 +161,12 @@ another species, hollow shells, coiling chains and tumbling spirals. Like Navis,
 - **The lens** — *fog*, *depth of field* and *glow* have their own sliders, next to Primordium's eight.
 - **Auto quality** — on slower graphics chips the deep is drawn with fewer pixels, and with more again
   once frames come easily; a switch in the panel turns it off.
+- **On a television** — [abyssus-tv.html](abyssus-tv.html) is Abyssus for the browser of a television, which
+  is often years old and slow: the same law, seeds and looks in a smaller cube of 1800 particles, computed in
+  a thread of its own and drawn with WebGL 1, in JavaScript that Chrome 47 (in Samsung sets of 2017) still
+  understands. The camera finds its own way and the rules change every four minutes. *OK* on the remote
+  control gives full screen, and after that another world. A set that cannot keep up gets a coarser picture,
+  or the same world in slow motion.
 
 ## Shared features
 

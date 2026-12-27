@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abyssus TV · particle life in depth</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Cdefs%3E%3CradialGradient%20id='g'%3E%3Cstop%20offset='0'%20stop-color='%237d6bff'%20stop-opacity='.45'/%3E%3Cstop%20offset='1'%20stop-color='%237d6bff'%20stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%2305060a'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='14'%20fill='url(%23g)'/%3E%3Ccircle%20cx='16.00'%20cy='10.80'%20r='1.70'%20fill='%237d6bff'%20fill-opacity='0.45'/%3E%3Ccircle%20cx='22.79'%20cy='12.32'%20r='1.92'%20fill='%237d6bff'%20fill-opacity='0.53'/%3E%3Ccircle%20cx='9.21'%20cy='12.32'%20r='1.92'%20fill='%237d6bff'%20fill-opacity='0.53'/%3E%3Ccircle%20cx='25.60'%20cy='16.00'%20r='2.45'%20fill='%237d6bff'%20fill-opacity='0.72'/%3E%3Ccircle%20cx='16.0'%20cy='13.6'%20r='2.3'%20fill='%23b9afff'/%3E%3Ccircle%20cx='13.9'%20cy='17.4'%20r='2.3'%20fill='%23b9afff'/%3E%3Ccircle%20cx='18.1'%20cy='17.4'%20r='2.3'%20fill='%23b9afff'/%3E%3Ccircle%20cx='6.40'%20cy='16.00'%20r='2.45'%20fill='%237d6bff'%20fill-opacity='0.73'/%3E%3Ccircle%20cx='22.79'%20cy='19.68'%20r='2.98'%20fill='%237d6bff'%20fill-opacity='0.92'/%3E%3Ccircle%20cx='9.21'%20cy='19.68'%20r='2.98'%20fill='%237d6bff'%20fill-opacity='0.92'/%3E%3Ccircle%20cx='16.00'%20cy='21.20'%20r='3.20'%20fill='%237d6bff'%20fill-opacity='1.00'/%3E%3C/svg%3E">
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#000;color:#dde0ff;
+    font-family:Menlo,Consolas,"DejaVu Sans Mono",monospace}
+  #c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
+  #t{position:fixed;left:4%;bottom:6%;font-size:26px;line-height:1.5;text-shadow:0 0 8px #000,0 0 2px #000;
+    pointer-events:none;transition:opacity 1s;-webkit-transition:opacity 1s}
+  #t h1{margin:0;font-size:32px;font-weight:400;letter-spacing:.3em;color:#a99dff}
+  #t p{margin:0}
+  #i{font-size:18px;color:#a9a3d6}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A dark deep in which hundreds of glowing particles gather into living forms"></canvas>
+<div id="t"><h1>ABYSSUS</h1><p id="h"></p><p id="i"></p></div>
+<script>
+"use strict";
+// Abyssus for the browser of a television. That browser is as old as the set: one from 2017 has Chrome 47 inside,
+// one from 2021 Chrome 76, and it is hardly ever renewed. Hence the old-fashioned JavaScript, and plain WebGL 1 without
+// anything a set might lack. Its processor is slow as well. So this deep is smaller than the one in abyssus.html,
+// just as dense and seen from closer by, and it is computed in a thread of its own: the picture stays smooth, and a
+// set that cannot take 60 steps a second shows the same world in slow motion. There is no panel, for a remote control
+// only has OK. The law of force, the seeds, the camera's manners and the looks are those of abyssus.html.
+var C={n:1800,L:644,K:6,R:91.2,seed:rand32()};   // particles, side of the cube, species, interaction radius
+var HEAD=12,LEN=HEAD+7*C.n;                      // a state: 12 numbers about the whole, then 7 for every particle
+var L=C.L,HL=L/2,VIS=0.475*L,FADE0=0.34*L;       // what is drawn: a ball around the centre, gone well before the seam
+var TAU=Math.PI*2,FOV2=26*Math.PI/180;           // half the angle of view
+function rand32(){return (Math.random()*4294967296)>>>0;}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function wr(d){return d-L*Math.round(d/L);}      // the shortest way, across the seam if need be
+function now(){return window.performance&&performance.now?performance.now():Date.now();}
+function el(id){return document.getElementById(id);}
+
+// ---- the world ----
+// This function runs in a worker, or on the page itself when a set has no workers. It works on request: every buffer
+// that comes in goes back with the state after one more step. The centre of the view is always the origin: when the
+// camera travels, the world moves the other way.
+function world(port,C){
+  var n=C.n,L=C.L,HL=L/2,K=C.K,R=C.R,DT=0.02,BETA=0.3,HEAD=12,MINBODY=8,LINK2=0.42*R*0.42*R;
+  var ff=Math.pow(0.5,DT/0.04),fpf=R*11*DT,r2=R*R,ir=1/R,ib=1/(1-BETA),ibeta=1/BETA;
+  function f32(){return new Float32Array(n);}
+  function i32(m){return new Int32Array(m||n);}
+  var X=f32(),Y=f32(),Z=f32(),VX=f32(),VY=f32(),VZ=f32(),X2=f32(),Y2=f32(),Z2=f32(),VX2=f32(),VY2=f32(),VZ2=f32();
+  var FX=new Float64Array(n),FY=new Float64Array(n),FZ=new Float64Array(n);
+  var T=new Uint8Array(n),T2=new Uint8Array(n),ID=i32(),ID2=i32(),INV=i32(),CI=i32(),CEL=i32(),stamp=i32(),queue=i32();
+  var G=Math.max(3,Math.floor(L/R)),G3=G*G*G,cStart=i32(G3+1),cFill=i32(G3);
+  var nbA=i32(27),nbB=i32(27),shX=new Float32Array(27),shY=new Float32Array(27),shZ=new Float32Array(27);
+  var mat=new Float32Array(K*K),rng=C.seed|0,gen=0,stepN=0,asked=0;
+  var fol=i32(),folW=f32(),folTmp=i32(),folN=0,AFF=f32();   // the followed form, by id, and every particle's bond with it
+  var BX=0,BY=0,BZ=0,BR=0,MX=0,MY=0,MZ=0;                   // its centroid, radius and mean velocity
+  var trX=0,trY=0,trZ=0,cvx=0,cvy=0,cvz=0,fvx=0,fvy=0,fvz=0,gX=0,gY=0,gZ=0;   // the tracker, and how far the centre went
+  function rnd(){var a=rng=(rng+0x6D2B79F5)|0,t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}
+  function wr(d){return d-L*Math.round(d/L);}
+  function clock(){return typeof performance!=="undefined"&&performance.now?performance.now():Date.now();}
+
+  function scatter(){
+    for(var i=0;i<n;i++){X[i]=(rnd()-.5)*L;Y[i]=(rnd()-.5)*L;Z[i]=(rnd()-.5)*L;T[i]=(rnd()*K)|0;ID[i]=INV[i]=i;}
+  }
+  // what drifts across the far side of the cube comes back opposite as fresh soup, always out of sight
+  function renew(){
+    for(var i=0;i<n;i++){
+      var kx=Math.floor(X[i]/L+.5),ky=Math.floor(Y[i]/L+.5),kz=Math.floor(Z[i]/L+.5);
+      if(kx||ky||kz){X[i]-=kx*L;Y[i]-=ky*L;Z[i]-=kz*L;T[i]=(rnd()*K)|0;VX[i]=VY[i]=VZ[i]=0;AFF[ID[i]]=0;}
+    }
+  }
+  // the particles counting-sorted by cell, so that each cell's neighbours lie side by side in memory
+  function buildGrid(){
+    var i,c,d,cx,cy,cz,t,ic=G/L;
+    for(c=0;c<=G3;c++)cStart[c]=0;
+    for(i=0;i<n;i++){
+      cx=((X[i]+HL)*ic)|0;if(cx>=G)cx=G-1;else if(cx<0)cx=0;
+      cy=((Y[i]+HL)*ic)|0;if(cy>=G)cy=G-1;else if(cy<0)cy=0;
+      cz=((Z[i]+HL)*ic)|0;if(cz>=G)cz=G-1;else if(cz<0)cz=0;
+      CI[i]=c=(cz*G+cy)*G+cx;cStart[c+1]++;
+    }
+    for(c=0;c<G3;c++){cStart[c+1]+=cStart[c];cFill[c]=cStart[c];}
+    for(i=0;i<n;i++){d=cFill[CI[i]]++;
+      X2[d]=X[i];Y2[d]=Y[i];Z2[d]=Z[i];VX2[d]=VX[i];VY2[d]=VY[i];VZ2[d]=VZ[i];T2[d]=T[i];ID2[d]=ID[i];CEL[d]=CI[i];}
+    t=X;X=X2;X2=t;t=Y;Y=Y2;Y2=t;t=Z;Z=Z2;Z2=t;t=VX;VX=VX2;VX2=t;t=VY;VY=VY2;VY2=t;t=VZ;VZ=VZ2;VZ2=t;
+    t=T;T=T2;T2=t;t=ID;ID=ID2;ID2=t;
+    for(d=0;d<n;d++)INV[ID[d]]=d;
+  }
+  // the cells around a cell, each with the shift that brings it across the seam; half: only those that come after it
+  function neighbours(c,half){
+    var cx=c%G,cy=((c/G)|0)%G,cz=(c/(G*G))|0,m=0,ox,oy,oz,xx,yy,zz,sx,sy,sz,cc;
+    for(oz=half?0:-1;oz<=1;oz++){zz=cz+oz;sz=0;if(zz<0){zz+=G;sz=-L;}else if(zz>=G){zz-=G;sz=L;}
+      for(oy=half&&!oz?0:-1;oy<=1;oy++){yy=cy+oy;sy=0;if(yy<0){yy+=G;sy=-L;}else if(yy>=G){yy-=G;sy=L;}
+        for(ox=half&&!oz&&!oy?1:-1;ox<=1;ox++){xx=cx+ox;sx=0;if(xx<0){xx+=G;sx=-L;}else if(xx>=G){xx-=G;sx=L;}
+          cc=(zz*G+yy)*G+xx;if(cStart[cc]===cStart[cc+1])continue;
+          nbA[m]=cStart[cc];nbB[m]=cStart[cc+1];shX[m]=sx;shY[m]=sy;shZ[m]=sz;m++;}}}
+    return m;
+  }
+  // Primordium's law in three dimensions. Every pair is met once and pushes both ways, each by its own rule. That
+  // saves a third of the time or more, and as the sums are kept in 64 bits the positions stay those of abyssus.html.
+  function forces(){
+    var i,j,c,q,m,b,s1,xi,yi,zi,tt,ti,fx,fy,fz,ox,oy,oz,dx,dy,dz,d2,d,rr,w,f,g;
+    for(i=0;i<n;i++)FX[i]=FY[i]=FZ[i]=0;
+    for(c=0;c<G3;c++){
+      i=cStart[c];s1=cStart[c+1];if(i===s1)continue;
+      m=neighbours(c,true);
+      for(;i<s1;i++){
+        xi=X[i];yi=Y[i];zi=Z[i];tt=T[i];ti=tt*K;fx=FX[i];fy=FY[i];fz=FZ[i];
+        for(q=-1;q<m;q++){
+          if(q<0){ox=-xi;oy=-yi;oz=-zi;j=i+1;b=s1;}
+          else{ox=shX[q]-xi;oy=shY[q]-yi;oz=shZ[q]-zi;j=nbA[q];b=nbB[q];}
+          for(;j<b;j++){
+            dx=X[j]+ox;dy=Y[j]+oy;dz=Z[j]+oz;d2=dx*dx+dy*dy+dz*dz;
+            if(d2<r2&&d2>0){
+              d=Math.sqrt(d2);rr=d*ir;w=1/d;
+              if(rr<BETA)f=g=(rr*ibeta-1)*w;
+              else{w*=1-Math.abs(2*rr-1-BETA)*ib;f=mat[ti+T[j]]*w;g=mat[T[j]*K+tt]*w;}
+              fx+=dx*f;fy+=dy*f;fz+=dz*f;FX[j]-=dx*g;FY[j]-=dy*g;FZ[j]-=dz*g;
+            }
+          }
+        }
+        FX[i]=fx;FY[i]=fy;FZ[i]=fz;
+      }
+    }
+  }
+  function step(){
+    renew();buildGrid();forces();
+    for(var i=0;i<n;i++){
+      VX[i]=VX[i]*ff+FX[i]*fpf;VY[i]=VY[i]*ff+FY[i]*fpf;VZ[i]=VZ[i]*ff+FZ[i]*fpf;
+      X[i]+=VX[i]*DT;Y[i]+=VY[i]*DT;Z[i]+=VZ[i]*DT;
+    }
+    stepN++;
+    if(folN&&stepN%15===0)refollow();
+    cameraStep();
+    for(i=0;i<n;i++){X[i]-=gX;Y[i]-=gY;Z[i]-=gZ;}
+  }
+
+  // ---- forms: particles closer than 0.42 interaction radii belong together ----
+  function bfs(start,q0){
+    var qh=q0,qt=q0,i,j,q,m,b,ox,oy,oz,dx,dy,dz;queue[qt++]=start;stamp[start]=gen;
+    while(qh<qt){
+      i=queue[qh++];m=neighbours(CEL[i],false);
+      for(q=0;q<m;q++){
+        ox=shX[q]-X[i];oy=shY[q]-Y[i];oz=shZ[q]-Z[i];
+        for(j=nbA[q],b=nbB[q];j<b;j++){
+          if(stamp[j]===gen)continue;
+          dx=X[j]+ox;dy=Y[j]+oy;dz=Z[j]+oz;
+          if(dx*dx+dy*dy+dz*dz<LINK2){stamp[j]=gen;queue[qt++]=j;}
+        }
+      }
+    }
+    return qt;
+  }
+  function body(){
+    var i=INV[fol[0]],rx=X[i],ry=Y[i],rz=Z[i],sx=0,sy=0,sz=0,sw=0,s2=0,a=0,b=0,c=0,q,w,dx,dy,dz;
+    for(q=0;q<folN;q++){i=INV[fol[q]];w=folW[q];dx=wr(X[i]-rx);dy=wr(Y[i]-ry);dz=wr(Z[i]-rz);
+      sx+=dx*w;sy+=dy*w;sz+=dz*w;sw+=w;s2+=(dx*dx+dy*dy+dz*dz)*w;a+=VX[i]*w;b+=VY[i]*w;c+=VZ[i]*w;}
+    if(!(sw>0))sw=1;
+    sx/=sw;sy/=sw;sz/=sw;BX=rx+sx;BY=ry+sy;BZ=rz+sz;MX=a/sw;MY=b/sw;MZ=c/sw;
+    BR=Math.sqrt(Math.max(0,s2/sw-sx*sx-sy*sy-sz*sz));
+  }
+  // Four times a second the form is recognised again: of all the clusters its particles are in now, the one with the
+  // strongest bond counts. A newcomer slowly earns a bond, and one that stays behind slowly loses it.
+  function refollow(){
+    var on=folN,wt=0,best=0,qt=0,a,b0=0,b1=0,q,r,s,sc,id,i,k=0;
+    for(q=0;q<on;q++)wt+=AFF[fol[q]];
+    gen++;
+    for(q=0;q<on;q++){
+      s=INV[fol[q]];if(stamp[s]===gen)continue;
+      a=qt;qt=bfs(s,a);sc=0;for(r=a;r<qt;r++)sc+=AFF[ID[queue[r]]];
+      if(sc>best){best=sc;b0=a;b1=qt;}
+    }
+    gen++;
+    if(best>=0.3*wt&&b1-b0>=MINBODY)for(r=b0;r<b1;r++){i=queue[r];folTmp[k++]=ID[i];stamp[i]=gen;}
+    folN=k;if(!k)return;   // it fell apart
+    for(i=0;i<n;i++){id=ID[i];a=AFF[id];
+      if(stamp[i]===gen)AFF[id]=a>0?Math.min(1,a+0.03):0.01;else if(a>0)AFF[id]=a*0.97<0.02?0:a*0.97;}
+    for(q=0;q<k;q++){fol[q]=folTmp[q];folW[q]=AFF[fol[q]];}
+  }
+  // take up the largest form within a distance r of the point the camera looks at
+  function follow(x,y,z,r){
+    var i,q,e,k=0,dx,dy,dz;gen++;
+    for(i=0;i<n;i++){
+      if(stamp[i]===gen)continue;
+      dx=X[i]-x;dy=Y[i]-y;dz=Z[i]-z;if(dx*dx+dy*dy+dz*dz>r*r)continue;
+      e=bfs(i,0);if(e>k&&e>=MINBODY){k=e;for(q=0;q<e;q++)folTmp[q]=ID[queue[q]];}
+    }
+    for(i=0;i<n;i++)AFF[i]=0;
+    for(q=0;q<k;q++){fol[q]=folTmp[q];AFF[fol[q]]=folW[q]=1;}
+    folN=k;if(k)body();
+  }
+  // the centre glides after the followed form, calm in the middle and firmer as the form gets further away
+  function cameraStep(){
+    var CH=1/60,CF=1-Math.exp(-CH/0.4),CLIM=2*R,k,px,py,pz,d,r0,s,u;
+    if(!folN){k=Math.exp(-CH/0.35);cvx*=k;cvy*=k;cvz*=k;gX=cvx*CH;gY=cvy*CH;gZ=cvz*CH;
+      trX=trY=trZ=0;fvx=cvx;fvy=cvy;fvz=cvz;return;}
+    body();px=trX;py=trY;pz=trZ;
+    trX+=MX*DT+wr(BX-trX)*0.05;trY+=MY*DT+wr(BY-trY)*0.05;trZ+=MZ*DT+wr(BZ-trZ)*0.05;
+    fvx+=((trX-px)/CH-fvx)*CF;fvy+=((trY-py)/CH-fvy)*CF;fvz+=((trZ-pz)/CH-fvz)*CF;
+    d=Math.sqrt(trX*trX+trY*trY+trZ*trZ);r0=Math.min(R,0.4*CLIM);s=(d-0.3*CLIM)/(0.7*CLIM);s=s<0?0:s>1?1:s;
+    u=d>r0?((d-r0)/0.45+Math.max(0,d-0.3*CLIM)/0.18)/d:0;k=1-Math.exp(-CH/(0.12*(1-0.85*s)));
+    cvx+=(fvx+trX*u-cvx)*k;cvy+=(fvy+trY*u-cvy)*k;cvz+=(fvz+trZ*u-cvz)*k;
+    gX=cvx*CH;gY=cvy*CH;gZ=cvz*CH;
+    px=trX-gX;py=trY-gY;pz=trZ-gZ;d=Math.sqrt(px*px+py*py+pz*pz);
+    if(d>CLIM){u=(d-CLIM)/d;gX+=px*u;gY+=py*u;gZ+=pz*u;}
+    trX-=gX;trY-=gY;trZ-=gZ;BX-=gX;BY-=gY;BZ-=gZ;
+  }
+
+  function write(o,ms){
+    o[0]=stepN;o[1]=folN;o[2]=gX;o[3]=gY;o[4]=gZ;o[5]=BX;o[6]=BY;o[7]=BZ;o[8]=BR;o[9]=asked;o[10]=ms;
+    for(var i=0;i<n;i++){var p=HEAD+ID[i]*7;
+      o[p]=X[i];o[p+1]=Y[i];o[p+2]=Z[i];o[p+3]=VX[i];o[p+4]=VY[i];o[p+5]=VZ[i];o[p+6]=T[i];}
+  }
+  port.onmessage=function(e){
+    var m=e.data,i,t;
+    if(m.mat)for(i=0;i<K*K;i++)mat[i]=m.mat[i];
+    if(m.follow){asked++;if(m.follow[3]>0)follow(m.follow[0],m.follow[1],m.follow[2],m.follow[3]);else folN=0;}
+    if(m.buf){t=clock();step();write(new Float32Array(m.buf),clock()-t);port.postMessage(m.buf,[m.buf]);}
+  };
+  scatter();
+}
+
+// ---- the thread, and the world's clock ----
+// Up to nine states are on their way, so the page only has to move smoothly from one to the next. How fast the world's
+// time goes follows from how many of them lie ready: 60 steps a second if the set can, and otherwise as fast as it
+// can. Four in hand carry it over the moments when the processor is needed elsewhere.
+var POOL=9,READY=4,thread=null,port=null,Q=[],spare=[],tau=0,pace=40,ahead=READY,tempo=0,stepMs=0;
+var sx=0,sy=0,sz=0;   // how far the centre has travelled, for the marine snow
+function send(m){if(thread)thread.postMessage(m,m.buf?[m.buf]:[]);else if(port)port.onmessage({data:m});}
+function got(b){Q.push(new Float32Array(b));}
+function here(){   // no workers: the same function, on the page itself
+  if(port)return;
+  if(thread){thread.terminate();thread=null;}
+  port={postMessage:got};Q=[];spare=[];asks=shot=tau=0;
+  for(var i=0;i<POOL;i++)spare.push(new ArrayBuffer(LEN*4));
+  world(port,C);send({mat:mat});
+}
+function startWorld(){
+  try{
+    thread=new Worker(URL.createObjectURL(new Blob(["("+world+")(self,"+JSON.stringify(C)+")"],{type:"text/javascript"})));
+    thread.onmessage=function(e){got(e.data);};thread.onerror=here;
+    send({mat:mat});for(var i=0;i<POOL;i++)send({buf:new ArrayBuffer(LEN*4)});
+  }catch(e){here();}
+  setTimeout(function(){if(!Q.length)here();},4000);
+}
+function clock(dt){
+  if(port&&spare.length)send({buf:spare.pop()});   // at most one step a frame
+  if(!Q.length)return false;
+  if(!tau)tau=Q[0][0];
+  var end=Q[Q.length-1][0],t0=tau;
+  ahead+=(end-tau-ahead)*(1-Math.exp(-dt/0.12));
+  pace=clamp(pace+(ahead-READY)*0.4*dt,4,60);
+  tau=Math.min(end,tau+clamp(pace+(ahead-READY)*1.5,0,60)*dt);
+  if(dt>0)tempo+=((tau-t0)/dt-tempo)*(1-Math.exp(-dt/1.5));
+  while(Q.length>1&&tau>=Q[1][0]){
+    var o=Q.shift();stepMs+=(o[10]-stepMs)*0.05;sx+=Q[0][2];sy+=Q[0][3];sz+=Q[0][4];
+    if(thread)send({buf:o.buffer});else spare.push(o.buffer);
+  }
+  return true;
+}
+
+// ---- rules and colours: the generator of the seeds is that of Primordium, so a seed gives the same rules everywhere ----
+var mat=[],seed=0,pal=-1,cols=new Float32Array(21),aim=new Float32Array(21);
+function newRules(){
+  var a=seed=rand32(),i,t;a=a||1;mat=[];
+  for(i=0;i<C.K*C.K;i++){a=a+0x6D2B79F5|0;t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+    mat.push(((t^t>>>14)>>>0)/4294967296*2-1);}
+}
+var pals=[
+  function(h){return [h*360,95,60];},              // spectrum
+  function(h){return [h*72,100,50+h*16];},         // fire
+  function(h){return [170+h*130,90,62];},          // ice
+  function(h){return [h*330,82,73];},              // candy
+  function(h){return [155+h*45,22,38+h*48];}       // mono
+];
+function newColours(){   // never the same twice in a row
+  pal=pal<0?0:(pal+1+Math.floor(Math.random()*4))%5;
+  for(var i=0;i<C.K;i++){
+    var c=pals[pal](i/C.K),s=c[1]/100,l=c[2]/100,a=s*Math.min(l,1-l);
+    for(var j=0;j<3;j++){var k=([0,8,4][j]+c[0]/30)%12;aim[i*3+j]=l-a*clamp(Math.min(k-3,9-k),-1,1);}
+  }
+  aim[18]=0.62;aim[19]=0.68;aim[20]=0.95;   // the marine snow
+}
+
+// ---- the direction: an overview, now and then a while along with a form, and new rules after four minutes ----
+var cam={yaw:Math.random()*TAU,pitch:0.3,dist:0.65*L,want:0.65*L,focus:0.65*L,lx:0,ly:0,lz:0};
+var time=0,shot=0,shotT=20,asks=0,worldEnd=14400;   // shot: 0 overview, 1 asked for a form, 2 along with one
+function overview(s){shot=0;shotT=s;asks++;send({follow:[0,0,0,0]});}
+function another(){newRules();newColours();send({mat:mat});worldEnd=tau+14400;overview(30);}
+function direct(dt,s){
+  var a=1-Math.exp(-dt/2),i,tall=clamp(Math.sqrt(0.75*H/W),1,1.5),far=0.5*L*tall*(1+0.1*Math.cos(time*TAU/71)),to=far;
+  time+=dt;shotT-=dt;
+  if(tau>worldEnd)another();
+  if(shot===1&&s[9]>=asks){if(s[1]){shot=2;shotT=35+25*Math.random();}else{shot=0;shotT=5;}}
+  else if(shot===2&&(!s[1]||shotT<=0))overview(18+14*Math.random());
+  else if(shot===0&&shotT<=0){shot=1;asks++;
+    send({follow:[cam.lx,cam.ly,cam.lz,0.6*cam.dist*Math.tan(FOV2)*Math.min(1,W/H)]});}
+  if(shot===2)to=clamp(7*s[8],0.33*L,Math.max(0.36*L,far));
+  cam.want+=(to-cam.want)*(1-Math.exp(-dt/2.6));cam.dist+=(cam.want-cam.dist)*(1-Math.exp(-dt/2.6));
+  cam.yaw=(cam.yaw+0.07*dt)%TAU;cam.pitch=0.3+0.26*Math.sin(time*TAU/113);
+  for(i=0;i<21;i++)cols[i]+=(aim[i]-cols[i])*a;
+}
+// Close in, the view leans toward the form when that runs ahead of the centre, and the lens focuses on it.
+var ox,oy,oz,fx,fy,fz,rx,rz,ux,uy,uz;   // the camera, relative to the centre of the view; forward, right and up
+function view(dt,s,e,f){
+  var cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),cy=Math.cos(cam.yaw),sy_=Math.sin(cam.yaw);
+  var gx=0,gy=0,gz=0,z=cam.dist,k=1-Math.exp(-dt/0.3),x,y,w,d,a;
+  ox=cp*sy_*cam.dist;oy=sp*cam.dist;oz=cp*cy*cam.dist;fx=-cp*sy_;fy=-sp;fz=-cp*cy;rx=cy;rz=-sy_;ux=-sy_*sp;uy=cp;uz=-cy*sp;
+  if(shot===2&&s[1]&&e[1]){
+    x=s[5]+(e[5]-s[5])*f;y=s[6]+(e[6]-s[6])*f;w=s[7]+(e[7]-s[7])*f;
+    d=Math.sqrt(x*x+y*y+w*w);a=0.22*cam.dist;if(d>a){a=1-a/d;gx=x*a;gy=y*a;gz=w*a;}
+    z=Math.max(20,(x-cam.lx-ox)*fx+(y-cam.ly-oy)*fy+(w-cam.lz-oz)*fz);
+  }
+  cam.lx+=(gx-cam.lx)*k;cam.ly+=(gy-cam.ly)*k;cam.lz+=(gz-cam.lz)*k;
+  cam.focus+=(z-cam.focus)*(1-Math.exp(-dt/0.25));
+}
+
+// ---- what is drawn: every particle in the ball, between two states, sorted from far to near ----
+var NM=240,NALL=C.n+NM,mote=new Float32Array(NM*3),tmp=new Float32Array(NALL*8),key=new Int32Array(NALL);
+var verts=new Float32Array(NALL*32),bins=new Int32Array(8193),count=0,W=1,H=1,F=1;
+(function(){for(var i=0;i<NM*3;i++)mote[i]=Math.random()*L;})();
+function buildInstances(s,e,f){
+  var n=C.n,V2=VIS*VIS,F2=FADE0*FADE0,IW=1/(VIS-FADE0),limX=(W*0.5+0.084*H)/F,limY=0.584*H/F,m=0;
+  var cx=sx+e[2]*f,cy=sy+e[3]*f+0.05*tau,cz=sz+e[4]*f,i,p,o,j,q,x,y,z,dx,dy,dz,d2,vx,vy,vz,w,t,a,c;
+  if(e===s){cx=sx;cy=sy+0.05*tau;cz=sz;}
+  for(i=0;i<NALL;i++){
+    if(i<n){p=HEAD+i*7;x=s[p];y=s[p+1];z=s[p+2];dx=e[p]-x;dy=e[p+1]-y;dz=e[p+2]-z;
+      if(dx>HL||dx<-HL||dy>HL||dy<-HL||dz>HL||dz<-HL){x=e[p];y=e[p+1];z=e[p+2];}   // it came back as fresh soup
+      else{x+=dx*f;y+=dy*f;z+=dz*f;}}
+    else{p=(i-n)*3;x=wr(mote[p]-cx);y=wr(mote[p+1]-cy);z=wr(mote[p+2]-cz);}
+    d2=x*x+y*y+z*z;if(d2>=V2)continue;
+    x-=cam.lx;y-=cam.ly;z-=cam.lz;vx=x-ox;vy=y-oy;vz=z-oz;
+    w=vx*fx+vy*fy+vz*fz;if(w<30)continue;
+    a=(vx*rx+vz*rz)/w;if(a>limX||a<-limX)continue;
+    a=(vx*ux+vy*uy+vz*uz)/w;if(a>limY||a<-limY)continue;   // well outside the picture
+    a=1;if(d2>F2){t=(Math.sqrt(d2)-FADE0)*IW;a=1-t*t*(3-2*t);}
+    if(w<80){t=(w-30)/50;a*=t*t*(3-2*t);}                  // right before the lens it fades away
+    o=m*8;tmp[o]=x;tmp[o+1]=y;tmp[o+2]=z;tmp[o+7]=a;
+    if(i<n){tmp[o+3]=e[p+6];tmp[o+4]=e[p+3];tmp[o+5]=e[p+4];tmp[o+6]=e[p+5];}else{tmp[o+3]=6;tmp[o+4]=tmp[o+5]=tmp[o+6]=0;}
+    key[m++]=8191-Math.min(8191,(w*6)|0);
+  }
+  for(i=0;i<=8192;i++)bins[i]=0;
+  for(i=0;i<m;i++)bins[key[i]+1]++;
+  for(i=0;i<8192;i++)bins[i+1]+=bins[i];
+  for(i=0;i<m;i++){   // four corners each: WebGL 1 has no instances of its own
+    o=i*8;q=bins[key[i]]++*32;
+    for(c=0;c<4;c++)for(j=0;j<8;j++)verts[q++]=tmp[o+j];
+  }
+  count=m;
+}
+
+// ---- drawing: the shaders of abyssus.html in the older dialect ----
+// In 16-bit colours if the set can draw in them, else in 8 bits at half strength, with a grain that hides the steps.
+// The glow starts at a quarter of the resolution instead of half.
+var gl=null,hdr=false,P={},scene=null,mips=[],bCorner,bVert,bIndex,bTri,cv=el("c");
+var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
+var GRAIN="float grain(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))))-.5;}\n";
+var VS_P=["precision highp float;",
+  "attribute vec2 aC;attribute vec4 aP,aV;",   // a corner; position and species (6 = marine snow); velocity and fade
+  "uniform vec3 uCam,uRt,uUp,uFw,uCols[7];uniform vec2 uHalf;uniform float uF,uFocus,uMaxCoc,uFogZ;",
+  "varying vec2 vL,vS;varying vec4 vK;varying float vFog;varying vec3 vCol;",
+  "void main(){",
+  "  bool snow=aP.w>5.5;",
+  "  vec3 v=aP.xyz-uCam;float z=dot(v,uFw);",
+  "  vec2 sh=vec2(dot(v,uRt),dot(v,uUp))/z*uF;",
+  "  vec3 vt=v-aV.xyz*.063;float zt=max(dot(vt,uFw),4.);",   // the tail: where it was a moment ago
+  "  vec2 st=vec2(dot(vt,uRt),dot(vt,uUp))/zt*uF;",
+  "  float rs=uF*(snow?1.14:3.8)/z,coc=min(22.5*uF*abs(z-uFocus)/(z*uFocus),uMaxCoc),R=max(rs+coc,.9);",
+  "  vec2 d=sh-st;float ln=length(d),cap=uF*.12;if(ln>cap){d*=cap/ln;ln=cap;st=sh-d;}",
+  "  vec2 a=ln>1e-3?d/ln:vec2(1.,0.),p=vec2(-a.y,a.x);",
+  "  vec2 pos=mix(st-a*R,sh+a*R,aC.x*.5+.5)+p*aC.y*R;",
+  "  vL=vec2(dot(pos-sh,a),dot(pos-sh,p))/R;vS=(pos-sh)/R;",
+  "  float fog=1.-exp(-.00188*max(z-uFogZ,0.)),qs=rs/(rs+coc+1e-6),cover=min(1.,(rs+coc)/.9);",
+  "  float al=aV.w*(1.-.8*fog)*cover*cover*max(pow(qs,1.4),.07)*(snow?.38:1.);",
+  "  vK=vec4(ln/R,rs/R,1./R,al);vFog=fog*.85;vCol=uCols[int(aP.w+.5)];",
+  "  gl_Position=vec4(pos/uHalf,0.,1.);",
+  "}"].join("\n");
+var FS_P=["varying vec2 vL,vS;varying vec4 vK;varying float vFog;varying vec3 vCol;",
+  "uniform vec3 uLight,uHv;",
+  "void main(){",
+  "  float s=vL.x,t=vL.y,len=vK.x,q=vK.y;",
+  "  float dc=s>0.?length(vL):(s<-len?length(vec2(s+len,t)):abs(t));",
+  "  if(dc>=1.)discard;",
+  "  float dh=length(vS),blur=clamp(1.-q,0.,1.),w=clamp(max(blur,vK.z*1.5),.001,1.);",
+  "  float head=1.-smoothstep(1.-w,1.,dh);",
+  "  head*=mix(1.,.7+.55*smoothstep(.45,.96,dh),smoothstep(.2,.65,blur));",   // out of focus: a brighter rim
+  "  float tail=0.;if(len>.05){float al=clamp(1.+s/len,0.,1.);tail=(1.-dc)*al*al*.55;}",
+  "  vec3 c=vCol*.78;",
+  "  if(blur<.7){",   // the light on a sphere; what is far out of focus, and covers most of the screen, does without
+  "    vec2 u=vS/max(q,.02);vec3 nr=vec3(u,sqrt(max(0.,1.-dot(u,u))));",
+  "    float lam=max(dot(nr,uLight),0.),sp=pow(max(dot(nr,uHv),0.),28.),rim=1.-nr.z;rim*=rim*rim;",
+  "    c=mix(vCol*(.2+.95*lam)+vec3(sp*.85)+vCol*rim*.55,c,smoothstep(.1,.7,blur));",
+  "  }",
+  "  float a=max(head,tail);vec3 col=mix(head>=tail?c:vCol*.9,vec3(.10,.12,.30),vFog);",
+  "  a*=vK.w;gl_FragColor=vec4(col*a*STRENGTH,a);",
+  "#ifdef COARSE",
+  "  gl_FragColor+=grain(gl_FragCoord.xy)/255.;",
+  "#endif",
+  "}"].join("\n");
+var VS_Q="precision highp float;attribute vec2 aC;varying vec2 vUv;void main(){vUv=aC*.5+.5;gl_Position=vec4(aC,0.,1.);}";
+var FS_DOWN=["varying vec2 vUv;uniform sampler2D uT;uniform vec2 uTx;uniform float uTh;",
+  "void main(){",
+  "  vec3 c=(texture2D(uT,vUv-uTx).rgb+texture2D(uT,vUv+uTx).rgb",
+  "    +texture2D(uT,vUv+vec2(uTx.x,-uTx.y)).rgb+texture2D(uT,vUv+vec2(-uTx.x,uTx.y)).rgb)*.25;",
+  "  if(uTh>0.){float b=max(c.r,max(c.g,c.b)),k=clamp((b-uTh*.5)/uTh,0.,1.);c*=k*k;}",
+  "  gl_FragColor=vec4(c,1.);",
+  "}"].join("\n");
+var FS_UP=["varying vec2 vUv;uniform sampler2D uT;uniform vec2 uTx;",
+  "void main(){",
+  "  vec2 x=vec2(uTx.x,0.),y=vec2(0.,uTx.y);",
+  "  vec3 c=texture2D(uT,vUv).rgb*4.;",
+  "  c+=(texture2D(uT,vUv+x).rgb+texture2D(uT,vUv-x).rgb+texture2D(uT,vUv+y).rgb+texture2D(uT,vUv-y).rgb)*2.;",
+  "  c+=texture2D(uT,vUv+uTx).rgb+texture2D(uT,vUv-uTx).rgb+texture2D(uT,vUv+x-y).rgb+texture2D(uT,vUv-x+y).rgb;",
+  "  gl_FragColor=vec4(c/16.,1.);",
+  "}"].join("\n");
+var FS_COMP=["varying vec2 vUv;uniform sampler2D uS,uB;uniform float uSeed,uFade;",
+  "const vec3 top=vec3(.055,.055,.15),bot=vec3(.008,.010,.028);",
+  "void main(){",
+  "  vec4 s=texture2D(uS,vUv);vec2 g=(vUv-vec2(.5,1.15))*vec2(1.25,1.);",
+  "  vec3 bg=mix(bot,top,smoothstep(0.,1.,vUv.y))+top*.9*exp(-dot(g,g)*3.2);",   // light from far above
+  "  vec3 c=bg*(1.-s.a)+(s.rgb+texture2D(uB,vUv).rgb*.7)/STRENGTH;",
+  "  c=(1.-exp(-c*1.8))*uFade+grain(gl_FragCoord.xy+uSeed*5.588)/255.;",
+  "  gl_FragColor=vec4(c,1.);",
+  "}"].join("\n");
+function program(vs,fs){
+  var p=gl.createProgram(),src=[vs,PREC+(hdr?"#define STRENGTH 1.\n":"#define STRENGTH .5\n#define COARSE\n")+GRAIN+fs];
+  for(var i=0;i<2;i++){
+    var s=gl.createShader(i?gl.FRAGMENT_SHADER:gl.VERTEX_SHADER);gl.shaderSource(s,src[i]);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)&&!gl.isContextLost())throw new Error("shader: "+gl.getShaderInfoLog(s));
+    gl.attachShader(p,s);
+  }
+  gl.bindAttribLocation(p,0,"aC");gl.bindAttribLocation(p,1,"aP");gl.bindAttribLocation(p,2,"aV");gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error("program: "+gl.getProgramInfoLog(p));
+  p.u={};for(i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS)-1;i>=0;i--){
+    var nm=gl.getActiveUniform(p,i).name;p.u[nm.replace("[0]","")]=gl.getUniformLocation(p,nm);}
+  return p;
+}
+var HALF=0;   // the number for 16-bit colours, if they work
+function target(w,h){
+  var t=gl.createTexture(),f=gl.createFramebuffer(),c=gl.TEXTURE_2D;
+  gl.bindTexture(c,t);gl.texImage2D(c,0,gl.RGBA,w,h,0,gl.RGBA,HALF||gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(c,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(c,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(c,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(c,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,c,t,0);
+  return {t:t,f:f,w:w,h:h};
+}
+function drop(o){if(o){gl.deleteTexture(o.t);gl.deleteFramebuffer(o.f);}}
+function pass(p,from,to,th){   // one full-screen triangle
+  gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,to?to.w:W,to?to.h:H);
+  gl.bindTexture(gl.TEXTURE_2D,from.t);
+  if(p.u.uTx)gl.uniform2f(p.u.uTx,1/from.w,1/from.h);
+  if(p.u.uTh)gl.uniform1f(p.u.uTh,th||0);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+function triangle(){gl.bindBuffer(gl.ARRAY_BUFFER,bTri);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);}
+// Some sets say they can draw in 16-bit colours and then show nothing. So it is tried: a quarter, added twice, must
+// come out as a half.
+function halfWorks(){
+  var half=HALF,a=target(4,4),b,c,px=new Uint8Array(4);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){drop(a);return false;}
+  b=target(4,4);HALF=0;c=target(4,4);HALF=half;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,a.f);gl.clearColor(0.25,0.25,0.25,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,b.f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  triangle();gl.useProgram(P.down);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);pass(P.down,a,b);pass(P.down,a,b);
+  gl.disable(gl.BLEND);pass(P.down,b,c);
+  gl.readPixels(1,1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);drop(a);drop(b);drop(c);
+  return Math.abs(px[0]-128)<4&&gl.getError()===gl.NO_ERROR;
+}
+function buffer(kind,data,use){var b=gl.createBuffer();gl.bindBuffer(kind,b);gl.bufferData(kind,data,use);return b;}
+function makeGL(){
+  var o={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false},x,i;
+  gl=cv.getContext("webgl",o)||cv.getContext("experimental-webgl",o);
+  if(!gl)throw new Error("no WebGL");
+  gl.enableVertexAttribArray(0);
+  bTri=buffer(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  P.down=program(VS_Q,FS_DOWN);HALF=0;x=gl.getExtension("OES_texture_half_float");gl.getExtension("EXT_color_buffer_half_float");
+  if(x&&gl.getExtension("OES_texture_half_float_linear")){HALF=x.HALF_FLOAT_OES;if(!halfWorks())HALF=0;}
+  hdr=!!HALF;x=gl.getExtension("WEBGL_debug_renderer_info");if(x)gpu=" &nbsp;·&nbsp; "+gl.getParameter(x.UNMASKED_RENDERER_WEBGL);
+  P.part=program(VS_P,FS_P);P.up=program(VS_Q,FS_UP);P.comp=program(VS_Q,FS_COMP);
+  var c=new Float32Array(NALL*8),ix=new Uint16Array(NALL*6),q=[-1,-1,1,-1,-1,1,1,1],r=[0,1,2,2,1,3];
+  for(i=0;i<NALL*8;i++)c[i]=q[i%8];
+  for(i=0;i<NALL*6;i++)ix[i]=((i/6)|0)*4+r[i%6];
+  bCorner=buffer(gl.ARRAY_BUFFER,c,gl.STATIC_DRAW);bIndex=buffer(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);
+  bVert=buffer(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);
+  scene=null;mips=[];resize();
+}
+function resize(){
+  var s=LV[lv]*Math.min(window.devicePixelRatio||1,1080/Math.max(1,window.innerHeight)),w,h,i;
+  W=Math.max(16,Math.round(window.innerWidth*s));H=Math.max(16,Math.round(window.innerHeight*s));F=H/2/Math.tan(FOV2);
+  cv.width=W;cv.height=H;
+  if(!gl)return;
+  drop(scene);for(i=0;i<mips.length;i++)drop(mips[i]);
+  scene=target(W,H);mips=[];w=W>>1;h=H>>1;
+  for(i=0;i<5;i++){w=Math.max(1,w>>1);h=Math.max(1,h>>1);mips.push(target(w,h));}
+}
+var LIGHT=unit([-0.5,0.62,0.6]),SHINE=unit([LIGHT[0],LIGHT[1],LIGHT[2]+1]),grainN=0;
+function unit(v){var l=Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);return [v[0]/l,v[1]/l,v[2]/l];}
+function render(fade){
+  var u=P.part.u,i;
+  // 1. the particles, far to near
+  gl.bindFramebuffer(gl.FRAMEBUFFER,scene.f);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(P.part);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform3f(u.uCam,ox,oy,oz);gl.uniform3f(u.uRt,rx,0,rz);gl.uniform3f(u.uUp,ux,uy,uz);gl.uniform3f(u.uFw,fx,fy,fz);
+  gl.uniform3fv(u.uCols,cols);gl.uniform2f(u.uHalf,W/2,H/2);gl.uniform1f(u.uF,F);gl.uniform1f(u.uFocus,cam.focus);
+  gl.uniform1f(u.uMaxCoc,46/1080*H);gl.uniform1f(u.uFogZ,Math.max(0,cam.dist-0.4*L));
+  gl.uniform3f(u.uLight,LIGHT[0],LIGHT[1],LIGHT[2]);gl.uniform3f(u.uHv,SHINE[0],SHINE[1],SHINE[2]);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bCorner);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);gl.bindBuffer(gl.ARRAY_BUFFER,bVert);
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,verts.subarray(0,count*32));
+  gl.vertexAttribPointer(1,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(2,4,gl.FLOAT,false,32,16);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,bIndex);gl.drawElements(gl.TRIANGLES,count*6,gl.UNSIGNED_SHORT,0);
+  // 2. the glow: down in steps, with a soft threshold, and back up, adding as it goes
+  triangle();gl.disable(gl.BLEND);gl.useProgram(P.down);
+  for(i=0;i<5;i++)pass(P.down,i?mips[i-1]:scene,mips[i],i?0:hdr?0.3:0.15);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.useProgram(P.up);
+  for(i=4;i>0;i--)pass(P.up,mips[i],mips[i-1]);
+  // 3. all of it over the deep
+  gl.disable(gl.BLEND);gl.useProgram(P.comp);u=P.comp.u;grainN=(grainN+1)%61;
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mips[0].t);gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(u.uS,0);gl.uniform1i(u.uB,1);gl.uniform1f(u.uSeed,grainN);gl.uniform1f(u.uFade,fade);
+  pass(P.comp,scene,null);
+}
+
+// ---- sharpness: as many pixels as the set can draw smoothly ----
+// Tried out behind black at the start, from the middle up or down. If the drawing becomes too heavy later on, it goes
+// a step coarser, and finer again after a minute, or after ten if that proves too heavy once more. A step that does
+// not help is taken back: then the drawing is not what holds things up.
+var LV=[1,0.8,0.667,0.5,0.375],lv=2,half=false,phase=0,frames=0,sum=0,good=-1,start=0;
+var slow=0,was=0,noDown=0,noUp=0,sinceUp=1e9;
+function level(l){lv=l;resize();frames=-4;sum=0;}
+function tryOut(ft){
+  if(++frames<=0)return;
+  sum+=ft;if(frames<24&&(sum<700||frames<5))return;
+  var avg=sum/frames;frames=sum=0;
+  if(phase===0){phase=1;return;}   // the first ones count for nothing
+  if(avg<21){good=lv;if(lv>0&&!start){level(lv-1);return;}}
+  else if(good>=0)level(good);
+  else if(lv<4){start=start||avg;level(lv+1);return;}
+  else if(avg>0.9*start)level(2);           // not the drawing, but a browser that never goes any faster
+  else half=avg<30;                         // too heavy for 60 pictures a second: then an even 30
+  phase=2;good=lv;
+}
+function keepUp(ft,dt){
+  noDown-=dt;noUp-=dt;sinceUp+=dt;if(ft>500||++frames<=0)return;
+  sum+=ft;if(sum<2000)return;
+  var avg=sum/frames;frames=sum=0;
+  if(was){if(avg>0.9*was){level(lv-1);noDown=3600;}was=0;return;}
+  slow=avg>(half?40:21.5)?slow+1:0;
+  if(slow>1&&lv<4&&noDown<=0){slow=0;was=avg;noUp=sinceUp<15?600:60;level(lv+1);}
+  else if(!slow&&lv>good&&noUp<=0){sinceUp=0;level(lv-1);}
+}
+
+// ---- the page: the text, the one button, the loop ----
+var last=0,odd=false,fade=0,lostT=0,textT=1e9,infoT=0,every=20,broken=false,tried=false,pressed=0,atX=0,atY=0,gpu="";
+function full(){var d=document;return !!(d.fullscreenElement||d.webkitFullscreenElement||d.webkitCurrentFullScreenElement);}
+function canFull(){var e=document.documentElement;
+  return e.requestFullscreen||e.webkitRequestFullscreen||e.webkitRequestFullScreen||e.mozRequestFullScreen||null;}
+function wake(s){textT=s;el("t").style.opacity=1;cv.style.cursor="";info();}
+function info(){
+  var ua=navigator.userAgent,b=/Chrome\/(\d+)/.exec(ua)||/Version\/([\d.]+)/.exec(ua);
+  el("h").innerHTML=broken?"":canFull()&&!full()&&!tried?"OK &nbsp;full screen":"OK &nbsp;another world";
+  if(!broken)el("i").innerHTML=["seed "+seed.toString(36)+"-"+C.K,Math.round(1000/every)+" pictures and "+Math.round(tempo)+" steps a second",
+    W+" x "+H+(hdr?"":" plain")+(half?" half":""),stepMs.toFixed(1)+" ms"+(thread?"":" here"),(b?"Chrome "+b[1]:"")+gpu].join(" &nbsp;·&nbsp; ");
+}
+function trouble(e){   // on a television nobody can look under the bonnet, so it says what is wrong
+  broken=true;textT=1e9;el("t").style.opacity=1;el("h").innerHTML="";
+  el("i").innerHTML="Abyssus cannot run here: "+(e&&e.message||e)+"<br>"+navigator.userAgent;
+}
+function press(){
+  var f=canFull(),p,t=now();
+  if(broken||t-pressed<700)return;   // some sets report one press as a key and as a click
+  pressed=t;
+  if(f&&!full()&&!tried){tried=true;try{p=f.call(document.documentElement);if(p&&p["catch"])p["catch"](function(){});}catch(e){}}
+  else{another();tried=!full();}
+  stayOn();wake(5);
+}
+function stayOn(){   // newer browsers can be asked to keep the screen on
+  try{if(navigator.wakeLock)navigator.wakeLock.request("screen")["catch"](function(){});}catch(e){}
+}
+function frame(t){
+  if(broken)return;
+  raf(frame);
+  try{picture(typeof t==="number"?t:now());}catch(e){trouble(e);}
+}
+function picture(t){
+  if(half&&phase===2&&(odd=!odd))return;
+  var ft=t-last,dt=clamp(ft/1000,0,0.1);last=t;
+  if(!clock(dt))return;
+  if(!gl||gl.isContextLost()){lost(ft/1000);return;}
+  if(lostT){lostT=0;if(textT<=0)wake(3);}
+  var s=Q[0],e=Q.length>1?Q[1]:s,f=e===s?0:clamp(tau-s[0],0,1);
+  direct(dt,s);view(dt,s,e,f);buildInstances(s,e,f);
+  if(phase<2)tryOut(ft);else{keepUp(ft,dt);fade=Math.min(1,fade+dt/2.5);if(fade<1&&textT>1e8)wake(9);}
+  render(fade*fade*(3-2*fade));
+  if(ft>0&&ft<1000)every+=(ft-every)*0.03;
+  if(textT>0){
+    textT-=ft/1000;
+    if(textT<=0){el("t").style.opacity=0;cv.style.cursor="none";}
+    else if((infoT-=dt)<0){infoT=0.5;info();}
+  }
+}
+// A set may take the graphics chip away at any time, or not give it at all for a while. The world plays on in its own
+// thread, so only the drawing has to start again: when the chip is given back, or else on a new canvas, tried every ten
+// seconds for as long as it takes.
+function startDrawing(){
+  cv.addEventListener("webglcontextlost",function(e){e.preventDefault();},false);
+  cv.addEventListener("webglcontextrestored",startAgain,false);
+  startAgain();
+}
+function startAgain(){
+  try{makeGL();}
+  catch(e){
+    if(gl&&!gl.isContextLost()){trouble(e);return;}
+    gl=null;textT=0;el("t").style.opacity=1;el("h").innerHTML="";
+    el("i").innerHTML="No graphics chip to draw with (WebGL). Trying again.<br>"+navigator.userAgent;
+  }
+}
+function lost(sec){
+  if((lostT+=sec)<4)return;
+  lostT=-6;
+  var c=cv.cloneNode(false);cv.parentNode.replaceChild(c,cv);cv=c;startDrawing();
+}
+function raf(f){(window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(g){setTimeout(function(){g(now());},16);}).call(window,f);}
+try{
+  newRules();newColours();for(var i=0;i<21;i++)cols[i]=aim[i];
+  window.addEventListener("resize",resize,false);
+  document.addEventListener("click",press,false);
+  document.addEventListener("keydown",function(e){if(e.keyCode===13||e.keyCode===32){e.preventDefault();press();}},false);
+  document.addEventListener("mousemove",function(e){   // the pointer brings the text back, if it really moves
+    if(textT<4&&phase===2&&(Math.abs(e.clientX-atX)>2||Math.abs(e.clientY-atY)>2))wake(4);atX=e.clientX;atY=e.clientY;},false);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)stayOn();},false);
+  document.addEventListener("fullscreenchange",function(){tried=false;},false);
+  document.addEventListener("webkitfullscreenchange",function(){tried=false;},false);
+  info();startDrawing();startWorld();stayOn();raf(frame);
+}catch(e){trouble(e);}
+</script>
+</body>
+</html>
