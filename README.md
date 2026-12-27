@@ -203,6 +203,13 @@ Every world except Vivarium carries the same kit:
   JavaScript that Chrome 47 (in Samsung sets of 2017) still understands, drawn with WebGL 1. The world is as
   high as a laptop's window, so that the dots can be seen from a couch, and gets new rules every four
   minutes. *OK* on the remote control gives full screen, and after that another world.
+- **Primordium II on a television** — a television that opens it is sent on to
+  [primordium2-tv.html](primordium2-tv.html). The graphics chip of an old set cannot keep numbers with fractions, so
+  there the processor moves the swarm, in a thread of its own and in JavaScript that Chrome 47 (in Samsung sets of
+  2017) still understands: a Fourier transform does all the blurring of the density fields at once. The force law, the
+  seeds and the presets are the same. There are 30000 particles instead of 120000, each about twice as large, and they
+  go at half speed. Every two and a half minutes the swarm gets other rules and other colours, by turns from a seed and
+  from a preset. *OK* on the remote control gives full screen, and after that other rules.
 - **Primordium II** — the same force law in its continuum limit, entirely on the GPU (WebGL2): each species deposits a density field, the fields are blurred to the interaction radius, and every particle surfs their gradients in a fragment shader. Rendered with HDR trails and a two-level bloom pyramid. Scales to hundreds of thousands of particles. On a GPU that cannot keep up it sheds nearly half of them after four seconds and says so, unless you set their number yourself; if that makes no clear difference they all come back.
 - **Lenia on a television** — a television that opens it is sent on to [lenia-tv.html](lenia-tv.html). The graphics
   chip of an old set cannot keep numbers with fractions, so there the processor grows the dish, in a thread of its own
