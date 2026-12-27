@@ -204,6 +204,13 @@ Every world except Vivarium carries the same kit:
   high as a laptop's window, so that the dots can be seen from a couch, and gets new rules every four
   minutes. *OK* on the remote control gives full screen, and after that another world.
 - **Primordium II** — the same force law in its continuum limit, entirely on the GPU (WebGL2): each species deposits a density field, the fields are blurred to the interaction radius, and every particle surfs their gradients in a fragment shader. Rendered with HDR trails and a two-level bloom pyramid. Scales to hundreds of thousands of particles. On a GPU that cannot keep up it sheds nearly half of them after four seconds and says so, unless you set their number yourself; if that makes no clear difference they all come back.
+- **Lenia on a television** — a television that opens it is sent on to [lenia-tv.html](lenia-tv.html). The graphics
+  chip of an old set cannot keep numbers with fractions, so there the processor grows the dish, in a thread of its own
+  and in JavaScript that Chrome 47 (in Samsung sets of 2017) still understands: what some 400 neighbours of every cell
+  add up to comes out of a Fourier transform. The rule, the seeds and the presets are the same. The dish is 288 by 144
+  cells, goes at half speed and keeps drifting as with *Evolve*, and Orbium sails as a small fleet with a stranger now
+  and then. After 42 to 80 seconds another rule comes up. *OK* on the remote control gives full screen, and after that
+  another rule.
 - **Lenia** — Bert Chan's continuous cellular automaton on the GPU: a polar-sampled ring kernel convolved in a fragment shader, a Gaussian growth function, bicubic upscaling and HDR bloom. The Orbium preset plants the authentic published creature; the dish reseeds itself after extinctions.
 - **Formica on a television** — a television that opens it is sent on to [formica-tv.html](formica-tv.html): the
   same step, maps and presets, ant for ant, in JavaScript that Chrome 47 (in Samsung sets of 2017) still understands,
