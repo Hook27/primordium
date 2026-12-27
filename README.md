@@ -166,7 +166,8 @@ another species, hollow shells, coiling chains and tumbling spirals. Like Navis,
   a thread of its own and drawn with WebGL 1, in JavaScript that Chrome 47 (in Samsung sets of 2017) still
   understands. The camera finds its own way and the rules change every four minutes. *OK* on the remote
   control gives full screen, and after that another world. A set that cannot keep up gets a coarser picture,
-  or the same world in slow motion.
+  or the same world in slow motion. A television that opens [abyssus.html](abyssus.html) is sent there by
+  itself.
 
 ## Shared features
 
