@@ -237,6 +237,12 @@ Every world except Vivarium carries the same kit:
   for bodies straddling the toroidal seam, covariance eigenvalues for elongation, and *n*-fold
   symmetry computed by raising each particle's unit vector to the *n*-th power through an
   angle-addition recurrence — no `atan2`, `sin` or `cos` in the hot loop.
+- **Vivarium on a television** — a television that opens it is sent on to [vivarium-tv.html](vivarium-tv.html): the
+  same game, creature for creature to the last bit, in JavaScript that Chrome 47 (in Samsung sets of 2017) still
+  understands, with the dish drawn by WebGL 1. It is laid out for a couch: the dish on the right, and large letters and
+  buttons for a pointer that is moved with the remote control. The six dishes of the breeding lab share a fixed time per
+  picture, so on a slow set a generation takes longer but looks as smooth. Catches are kept under the same key in the
+  same form; the export to the clipboard is left out.
 - **Navis** — Primordium's step on a camera-centred torus with renewal at the seam, one matrix of up
   to 16×16 for locals and guests (every species carrying its own hue and its own laws of nature; the
   grid cells are as wide as the widest radius, and where paces differ the camera and towing work with
