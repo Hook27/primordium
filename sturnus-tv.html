@@ -49,24 +49,19 @@ var ways=[   // sight, neighbours, separation, alignment, cohesion, speed, pull 
   ["school",34,6,1.6,1.9,1.5,3,0.36,0.26]
 ];
 var sky=new Float32Array(15),skyTo=sky,way=-1,pal=-1,seed=0;
-var flock=new Float32Array(N*4),shape=new Float32Array((N+1)*16);   // where the birds begin; for all four corners of each: length, width of the line, wings, layer
+var flock=new Float32Array(N*4),shape=new Float32Array((N+1)*4);   // where the birds begin; the falcon and then each of them: length, width of the line, wings, layer
 function other(now){return now<0?0:(now+1+Math.floor(Math.random()*4))%5;}   // one of five, and never the same twice in a row
 function another(){way=other(way);pal=other(pal);skyTo=skies[pal];worldT=240;send(rules());}
 function rules(){return {way:ways[way].slice(1),w:W,birds:tau?null:flock};}
 function glide(k){for(var i=0;i<15;i++)sky[i]+=(skyTo[i]-sky[i])*k;}
 function spawn(){   // a seed gives the same flock as in sturnus.html
-  var a=(seed=rand32())||1,i,j,h,z=0,s=0;
+  var a=(seed=rand32())||1,i,h,z;
   function r(){var t;a=a+0x6D2B79F5|0;t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}
-  for(i=0;i<=N;i++){
-    if(i<N){
-      flock[i*4]=clamp(W*0.5+(r()-0.5)*W*0.5,4,W-4);flock[i*4+1]=clamp(H*0.42+(r()-0.5)*H*0.4,4,H-4);
-      h=r()*Math.PI*2;flock[i*4+2]=Math.cos(h)*ways[way][6];flock[i*4+3]=Math.sin(h)*ways[way][6];z=r();s=2+z*2+r()*0.6;
-    }
-    for(j=0;j<4;j++){
-      h=i*16+j*4;
-      if(i===N){shape[h]=10;shape[h+1]=2.4;shape[h+2]=0.85;shape[h+3]=0;}   // the falcon
-      else{shape[h]=s;shape[h+1]=z<0.34?0.9:z<0.67?1.3:1.8;shape[h+2]=0.7;shape[h+3]=z<0.34?0:z<0.67?1:2;}   // the far ones are thinner
-    }
+  shape[0]=10;shape[1]=2.4;shape[2]=0.85;shape[3]=0;          // the falcon
+  for(i=0;i<N;i++){
+    flock[i*4]=clamp(W*0.5+(r()-0.5)*W*0.5,4,W-4);flock[i*4+1]=clamp(H*0.42+(r()-0.5)*H*0.4,4,H-4);
+    h=r()*Math.PI*2;flock[i*4+2]=Math.cos(h)*ways[way][6];flock[i*4+3]=Math.sin(h)*ways[way][6];
+    z=r();h=4+i*4;shape[h]=2+z*2+r()*0.6;shape[h+1]=z<0.34?0.9:z<0.67?1.3:1.8;shape[h+2]=0.7;shape[h+3]=z<0.34?0:z<0.67?1:2;   // the far ones are thinner
   }
 }
 
@@ -226,22 +221,22 @@ function clock(dt){
 
 // ---- drawing ----
 // Every bird is an arrowhead of two lines. Those of one layer first go together in a mask, so that they do not add up
-// where they cross; then the sky is drawn with the three layers over it, the far ones hazier. The falcon comes last.
-var gl=null,G={},mask=null,bCorner,bBird,bShape,bIndex,bSky,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
+// where they cross; then the sky is drawn with the three layers over it, the far ones hazier. The falcon comes last. The
+// graphics chip gets the states themselves and works out where between two of them a bird is, so the page has no hand in it.
+var gl=null,G={},mask=null,bShape,bAt=[],bSky,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
 var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
 var VS_BIRD=["precision highp float;",
-  "attribute vec2 aC;attribute vec4 aP,aS;",   // a corner; place and heading; length, width of the line, wings, layer
-  "uniform vec3 uSize;",                       // the picture in pixels, and pixels per unit
-  "varying vec2 vP;varying vec3 vS;varying vec3 vM;",
+  "attribute vec4 aC,aP,aS;uniform float uF;",   // place and heading in one state and in the next, and how far in between; length, width of the line, wings, layer
+  "uniform vec3 uSize;",                          // the picture in pixels, and pixels per unit
+  "varying vec4 vP;varying vec3 vS;varying vec3 vM;",
   "void main(){",
-  "  vS=vec3(aS.x,aS.x*aS.z,aS.y*.5)*uSize.z+vec3(0.,0.,.5);",
-  "  vP=aC*(vS.xy+vS.z+1.);vM=1.-min(abs(vec3(aS.w)-vec3(0.,1.,2.)),1.);",
-  "  vec2 p=aP.xy*uSize.z+aP.zw*vP.x+vec2(-aP.w,aP.z)*vP.y;",
-  "  gl_Position=vec4(p.x/uSize.x*2.-1.,1.-p.y/uSize.y*2.,0.,1.);",
+  "  vec4 q=mix(aC,aP,uF);q.zw=normalize(q.zw+vec2(0.,.0001));vS=vec3(aS.x,aS.x*aS.z,aS.y*.5)*uSize.z+vec3(0.,0.,.5);",
+  "  float s=2.*(length(vS.xy)+vS.z+1.);vP=vec4(q.zw,-q.w,q.z)*s;vM=1.-min(abs(vec3(aS.w)-vec3(0.,1.,2.)),1.);",
+  "  vec2 p=q.xy*uSize.z;gl_PointSize=s;gl_Position=vec4(p.x/uSize.x*2.-1.,1.-p.y/uSize.y*2.,0.,1.);",
   "}"].join("\n");
-var LINE=["varying vec2 vP;varying vec3 vS;varying vec3 vM;",
+var LINE=["varying vec4 vP;varying vec3 vS;varying vec3 vM;",
   "float line(){",   // how much of the pixel lies on one of the two lines, from the beak to the tip of a wing
-  "  vec2 a=vec2(vP.x-vS.x,abs(vP.y)),b=vec2(-2.*vS.x,vS.y);",
+  "  vec2 d=gl_PointCoord-.5,a=vec2(dot(d,vP.xy)-vS.x,abs(dot(d,vP.zw))),b=vec2(-2.*vS.x,vS.y);",
   "  return clamp(vS.z-length(a-b*clamp(dot(a,b)/dot(b,b),0.,1.)),0.,1.);",
   "}"].join("\n");
 var FS_BIRD=LINE+"void main(){gl_FragColor=vec4(vM*line(),1.);}";
@@ -285,11 +280,8 @@ function makeGL(){
   if(!gl)throw new Error("no WebGL");
   x=gl.getExtension("WEBGL_debug_renderer_info");if(x)gpu=" &nbsp;·&nbsp; "+gl.getParameter(x.UNMASKED_RENDERER_WEBGL);
   G.bird=program(VS_BIRD,FS_BIRD);G.falcon=program(VS_BIRD,FS_FALCON);G.sky=program(VS_SKY,FS_SKY);
-  var c=new Float32Array((N+1)*8),ix=new Uint16Array((N+1)*6),q=[-1,-1,1,-1,-1,1,1,1],r=[0,1,2,2,1,3],i;
-  for(i=0;i<c.length;i++)c[i]=q[i%8];
-  for(i=0;i<ix.length;i++)ix[i]=((i/6)|0)*4+r[i%6];
-  bCorner=buffer(gl.ARRAY_BUFFER,c,gl.STATIC_DRAW);bIndex=buffer(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);
-  bShape=buffer(gl.ARRAY_BUFFER,shape,gl.STATIC_DRAW);bBird=buffer(gl.ARRAY_BUFFER,verts.byteLength,gl.DYNAMIC_DRAW);
+  bShape=buffer(gl.ARRAY_BUFFER,shape,gl.STATIC_DRAW);
+  for(var i=0;i<2;i++)bAt[i]={b:buffer(gl.ARRAY_BUFFER,(N+1)*16,gl.DYNAMIC_DRAW),step:-1};
   bSky=buffer(gl.ARRAY_BUFFER,new Float32Array([-1,0,1,0,-1,1,1,1,-1,2,1,2,-1,3,1,3,-1,4,1,4]),gl.STATIC_DRAW);
   gl.disable(gl.DITHER);gl.enableVertexAttribArray(0);mask=null;resize();
 }
@@ -299,27 +291,25 @@ function resize(){
   if(W!==(iw=Math.round(H*iw/ih))){W=C.w=iw;send({w:W});}
   if(gl){drop(mask);mask=target(pw,ph,gl.NEAREST);}
 }
-var verts=new Float32Array((N+1)*16),stops=new Float32Array(15),heights=new Float32Array([0,0.6,0.8,0.875,1]);
+var stops=new Float32Array(15),heights=new Float32Array([0,0.6,0.8,0.875,1]);
 function mix(a,b,t,i){return sky[a*3+i]+(sky[b*3+i]-sky[a*3+i])*t;}   // between two colours of the sky
 function layer(where,haze,strength){gl.uniform4f(where,mix(3,1,haze,0),mix(3,1,haze,1),mix(3,1,haze,2),strength);}
-function birds(p,from,count){
-  gl.useProgram(p);gl.uniform3f(p.u.uSize,pw,ph,ph/H);gl.enable(gl.BLEND);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);
-  gl.bindBuffer(gl.ARRAY_BUFFER,bCorner);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+function places(o,at){   // the falcon and the birds of this state, for one of the two attributes
+  var q=bAt[o[0]%2];gl.bindBuffer(gl.ARRAY_BUFFER,q.b);
+  if(q.step!==o[0]){q.step=o[0];gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(o.buffer,32,(N+1)*4));}
+  gl.vertexAttribPointer(at,4,gl.FLOAT,false,0,0);
+}
+function birds(p,from,count,s,e,f){
+  gl.useProgram(p);gl.uniform3f(p.u.uSize,pw,ph,ph/H);gl.uniform1f(p.u.uF,f);
+  gl.enable(gl.BLEND);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);places(s,0);places(e,1);
   gl.bindBuffer(gl.ARRAY_BUFFER,bShape);gl.vertexAttribPointer(2,4,gl.FLOAT,false,0,0);
-  gl.bindBuffer(gl.ARRAY_BUFFER,bBird);gl.vertexAttribPointer(1,4,gl.FLOAT,false,0,0);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,bIndex);
-  gl.drawElements(gl.TRIANGLES,count*6,gl.UNSIGNED_SHORT,from*12);
+  gl.drawArrays(gl.POINTS,from,count);
   gl.disable(gl.BLEND);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);
 }
 function draw(s,e,f,light){   // f: how far between the states s and e
-  var i,j,o=0,q,u=G.sky.u,x,y,a,b;
-  for(i=0;i<=N;i++){   // the birds and then the falcon: four corners each, one place and heading
-    q=i<N?12+i*4:8;x=s[q]+(e[q]-s[q])*f;y=s[q+1]+(e[q+1]-s[q+1])*f;a=s[q+2]+(e[q+2]-s[q+2])*f;b=s[q+3]+(e[q+3]-s[q+3])*f;
-    for(j=0;j<4;j++){verts[o++]=x;verts[o++]=y;verts[o++]=a;verts[o++]=b;}
-  }
-  gl.bindBuffer(gl.ARRAY_BUFFER,bBird);gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);
+  var i,u=G.sky.u;
   gl.bindFramebuffer(gl.FRAMEBUFFER,mask.f);gl.viewport(0,0,pw,ph);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);birds(G.bird,0,N);
+  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);birds(G.bird,1,N,s,e,f);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(G.sky);
   for(i=0;i<3;i++){stops[i]=sky[i];stops[3+i]=mix(0,1,0.55,i);stops[6+i]=sky[3+i];stops[9+i]=mix(1,2,0.55,i);stops[12+i]=sky[6+i];}
   gl.uniform3fv(u.uSky,stops);gl.uniform1fv(u.uAt,heights);gl.uniform1f(u.uLight,light);
@@ -328,7 +318,7 @@ function draw(s,e,f,light){   // f: how far between the states s and e
   gl.bindBuffer(gl.ARRAY_BUFFER,bSky);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLE_STRIP,0,10);
   if(s[2]>0&&e[2]>0){
     gl.useProgram(G.falcon);gl.uniform4f(G.falcon.u.uCol,sky[12]*light,sky[13]*light,sky[14]*light,0.95);
-    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);birds(G.falcon,N,1);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);birds(G.falcon,0,1,s,e,f);
   }
 }
 
