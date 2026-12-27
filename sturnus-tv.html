@@ -223,15 +223,15 @@ function clock(dt){
 // Every bird is an arrowhead of two lines. Those of one layer first go together in a mask, so that they do not add up
 // where they cross; then the sky is drawn with the three layers over it, the far ones hazier. The falcon comes last. The
 // graphics chip gets the states themselves and works out where between two of them a bird is, so the page has no hand in it.
-var gl=null,G={},mask=null,bShape,bAt=[],bSky,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
+var gl=null,G={},mask=null,bShape,bAt=[],bSky,flip=1,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
 var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
 var VS_BIRD=["precision highp float;",
-  "attribute vec4 aC,aP,aS;uniform float uF;",   // place and heading in one state and in the next, and how far in between; length, width of the line, wings, layer
+  "attribute vec4 aC,aP,aS;uniform float uF,uFlip;",   // place and heading in one state and in the next, and how far in between; length, width of the line, wings, layer
   "uniform vec3 uSize;",                          // the picture in pixels, and pixels per unit
   "varying vec4 vP;varying vec3 vS;varying vec3 vM;",
   "void main(){",
   "  vec4 q=mix(aC,aP,uF);q.zw=normalize(q.zw+vec2(0.,.0001));vS=vec3(aS.x,aS.x*aS.z,aS.y*.5)*uSize.z+vec3(0.,0.,.5);",
-  "  float s=2.*(length(vS.xy)+vS.z+1.);vP=vec4(q.zw,-q.w,q.z)*s;vM=1.-min(abs(vec3(aS.w)-vec3(0.,1.,2.)),1.);",
+  "  float s=2.*(length(vS.xy)+vS.z+1.);vP=vec4(q.z,q.w*uFlip,-q.w,q.z*uFlip)*s;vM=1.-min(abs(vec3(aS.w)-vec3(0.,1.,2.)),1.);",
   "  vec2 p=q.xy*uSize.z;gl_PointSize=s;gl_Position=vec4(p.x/uSize.x*2.-1.,1.-p.y/uSize.y*2.,0.,1.);",
   "}"].join("\n");
 var LINE=["varying vec4 vP;varying vec3 vS;varying vec3 vM;",
@@ -274,6 +274,15 @@ function target(w,h,f){   // a texture to draw in, w x h pixels
 }
 function drop(o){if(o){gl.deleteTexture(o.t);gl.deleteFramebuffer(o.f);}}
 function buffer(kind,data,use){var b=gl.createBuffer();gl.bindBuffer(kind,b);gl.bufferData(kind,data,use);return b;}
+// Which way up a chip draws a point differs, and it matters for something that looks a certain way. One point of four by
+// four pixels tells: in the lowest row its second coordinate should be near the end.
+function upright(any){
+  var p=program("attribute vec4 aC;void main(){gl_PointSize=4.;gl_Position=vec4(0.,0.,0.,1.)+aC*0.;}","void main(){gl_FragColor=vec4(gl_PointCoord,0.,1.);}");
+  var t=target(4,4,gl.NEAREST),d=new Uint8Array(4);
+  gl.viewport(0,0,4,4);gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,any);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.POINTS,0,1);gl.readPixels(1,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,d);drop(t);gl.deleteProgram(p);
+  return d[0]>32&&d[1]<128?-1:1;
+}
 function makeGL(){
   var o={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false},x;
   gl=cv.getContext("webgl",o)||cv.getContext("experimental-webgl",o);
@@ -283,7 +292,7 @@ function makeGL(){
   bShape=buffer(gl.ARRAY_BUFFER,shape,gl.STATIC_DRAW);
   for(var i=0;i<2;i++)bAt[i]={b:buffer(gl.ARRAY_BUFFER,(N+1)*16,gl.DYNAMIC_DRAW),step:-1};
   bSky=buffer(gl.ARRAY_BUFFER,new Float32Array([-1,0,1,0,-1,1,1,1,-1,2,1,2,-1,3,1,3,-1,4,1,4]),gl.STATIC_DRAW);
-  gl.disable(gl.DITHER);gl.enableVertexAttribArray(0);mask=null;resize();
+  gl.disable(gl.DITHER);gl.enableVertexAttribArray(0);flip=upright(bSky);mask=null;resize();
 }
 function resize(){
   var iw=Math.max(1,window.innerWidth),ih=Math.max(1,window.innerHeight),s=LV[lv]*Math.min(window.devicePixelRatio||1,1080/ih);
@@ -300,7 +309,7 @@ function places(o,at){   // the falcon and the birds of this state, for one of t
   gl.vertexAttribPointer(at,4,gl.FLOAT,false,0,0);
 }
 function birds(p,from,count,s,e,f){
-  gl.useProgram(p);gl.uniform3f(p.u.uSize,pw,ph,ph/H);gl.uniform1f(p.u.uF,f);
+  gl.useProgram(p);gl.uniform3f(p.u.uSize,pw,ph,ph/H);gl.uniform1f(p.u.uF,f);gl.uniform1f(p.u.uFlip,flip);
   gl.enable(gl.BLEND);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);places(s,0);places(e,1);
   gl.bindBuffer(gl.ARRAY_BUFFER,bShape);gl.vertexAttribPointer(2,4,gl.FLOAT,false,0,0);
   gl.drawArrays(gl.POINTS,from,count);
