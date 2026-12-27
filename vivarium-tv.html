@@ -1,0 +1,1254 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vivarium TV · xenobiologie</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Cdefs%3E%3CradialGradient%20id='g'%3E%3Cstop%20offset='0'%20stop-color='%235ce29a'%20stop-opacity='.45'/%3E%3Cstop%20offset='1'%20stop-color='%235ce29a'%20stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%2305060a'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='14'%20fill='url(%23g)'/%3E%3Ccircle%20cx='16.00'%20cy='6.70'%20r='2.7'%20fill='%235ce29a'/%3E%3Ccircle%20cx='22.58'%20cy='9.42'%20r='2.7'%20fill='%235ce29a'/%3E%3Ccircle%20cx='25.30'%20cy='16.00'%20r='2.7'%20fill='%235ce29a'/%3E%3Ccircle%20cx='22.58'%20cy='22.58'%20r='2.7'%20fill='%235ce29a'/%3E%3Ccircle%20cx='16.00'%20cy='25.30'%20r='2.7'%20fill='%235ce29a'/%3E%3Ccircle%20cx='9.42'%20cy='22.58'%20r='2.7'%20fill='%235ce29a'/%3E%3Ccircle%20cx='6.70'%20cy='16.00'%20r='2.7'%20fill='%235ce29a'/%3E%3Ccircle%20cx='9.42'%20cy='9.42'%20r='2.7'%20fill='%235ce29a'/%3E%3Ccircle%20cx='16.0'%20cy='13.6'%20r='2.3'%20fill='%23a5efc7'/%3E%3Ccircle%20cx='13.9'%20cy='17.4'%20r='2.3'%20fill='%23a5efc7'/%3E%3Ccircle%20cx='18.1'%20cy='17.4'%20r='2.3'%20fill='%23a5efc7'/%3E%3C/svg%3E">
+<style>
+  /* Alles staat op een toneel van 96 bij 54 rem, dat zo groot wordt als het scherm toelaat: 1 rem is een
+     vierenvijftigste van de hoogte. Zonder grid, variabelen of matglas, want die kent de browser van een
+     televisie niet, of hij wordt er traag van. */
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#030407;color:#cfe;
+    font-family:Menlo,Consolas,"DejaVu Sans Mono",monospace}
+  #stage{position:absolute;left:50%;top:50%;width:96rem;height:54rem;margin:-27rem 0 0 -48rem;font-size:1.1rem;line-height:1.4}
+  .pane{position:absolute;left:1rem;top:5.6rem;width:26.4rem;height:45.8rem;background:#090d15;
+    border:1px solid #1c3a3f;border-radius:1rem}
+  .in{position:absolute;left:1rem;right:1rem}
+  button{position:absolute;height:3.2rem;font-family:inherit;font-size:1.1rem;color:#dff;background:#141d30;
+    border:1px solid #2c4d58;border-radius:.6rem;cursor:pointer}
+  button:focus{outline:none;border-color:#39e0c8}
+  button:hover{background:#24465c;border-color:#39e0c8;color:#fff}
+  button:disabled{opacity:.4;background:#141d30;border-color:#2c4d58;cursor:default}
+  .pri{background:#17806f;border-color:#2fd;color:#eafffb;font-weight:600}
+  .pri:hover{background:#1fa892}
+  .warn{background:#80591a;border-color:#f3c14b;color:#fff5e0}
+  .warn:hover{background:#a87622}
+  .bar{position:absolute;height:.4rem;background:#16203a;overflow:hidden}
+  .bar s{display:block;height:100%;width:0;background:#39e0c8}
+  .bar.y s{background:#f3c14b}
+
+  /* ---- bovenbalk ---- */
+  #top{position:absolute;left:1rem;top:1rem;width:94rem;height:3.8rem}
+  #top h1{position:absolute;left:0;top:.75rem;font-size:1.5rem;letter-spacing:.3rem;color:#39e0c8;font-weight:700}
+  #top button{top:.3rem}
+  .tab.on{background:#12564e;border-color:#39e0c8;color:#eafffb}
+  #rank{position:absolute;right:19.2rem;top:1.1rem;font-size:1.03rem;color:#9ab3c4;white-space:nowrap}
+  #rank b{color:#fff;font-weight:600}
+
+  /* ---- de bak ---- */
+  #tank{position:absolute;left:28.4rem;top:5.6rem;width:66.6rem;height:45.79rem;background:#05060a;cursor:crosshair}
+  #c{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+  #sorry{position:absolute;left:2rem;right:2rem;top:18rem;text-align:center;color:#9ab3c4}
+  #hud{position:absolute;left:28.4rem;width:66.6rem;bottom:.55rem;font-size:.95rem;color:#5d7384;text-align:right;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+
+  /* ---- scanner ---- */
+  #seedIn{position:absolute;left:0;top:0;width:15.2rem;height:3.2rem;background:#0c1320;border:1px solid #2c4d58;
+    color:#39e0c8;border-radius:.6rem;padding:0 .8rem;font-family:inherit;font-size:1.3rem;letter-spacing:.1rem}
+  #lockTxt{color:#8fa6b8}
+  #verdict{height:9.5rem;border:1px solid #1c3a3f;border-radius:.8rem;padding:.55rem .8rem;background:#070b12;opacity:.45}
+  #verdict.live{opacity:1;border-color:#2f7f78}
+  #vName{font-size:1.4rem;color:#fff;font-style:italic;white-space:nowrap}
+  #vArch{letter-spacing:.2rem;color:#39e0c8;text-transform:uppercase}
+  #vRare{font-size:1.05rem;color:#9ab3c4;line-height:1.35}
+  #vRare b{color:#f3c14b;font-weight:600}
+  .new{color:#042;background:#39e0c8;border-radius:.3rem;padding:0 .4rem;margin-left:.5rem;white-space:nowrap}
+  .m{position:absolute;width:11.7rem;height:2.1rem;font-size:1.05rem;color:#8fa6b8;white-space:nowrap}
+  .m b{position:absolute;right:0;top:0;color:#fff;font-weight:500}
+  .m .bar{left:0;right:0;bottom:.15rem;height:.3rem}
+  #ctr{border-left:.2rem solid #f3c14b;padding-left:.8rem;height:8.8rem}
+  #ctrT{color:#f3c14b;font-size:1.2rem}
+  #ctrD,#ctrP{font-size:1.05rem;color:#9ab3c4;line-height:1.35}
+
+  /* ---- kweeklab ---- */
+  #lab,#kids,#dex,#help{display:none}
+  #lab h2,#dex h2{font-size:1.4rem;letter-spacing:.3rem;color:#f3c14b}
+  #lab .sub{color:#9ab3c4;font-size:1.05rem;line-height:1.35}
+  #goal{height:14.6rem;border:1px solid #57481f;border-radius:.8rem;padding:.6rem .8rem;background:#0c111b}
+  #gT{font-size:1.25rem;color:#f3c14b}
+  #gD,#gN{font-size:1.05rem;color:#9ab3c4;line-height:1.35}
+  #gN{position:absolute;left:.8rem;right:.8rem;bottom:.4rem}
+  #lab b{color:#fff}
+  #labMsg{font-size:1.05rem;line-height:1.35}
+  #labMsg.win{color:#39e0c8}#labMsg.lose{color:#ff8a5e}
+  #kids{position:absolute;left:28.4rem;top:5.6rem;width:66.6rem;height:45.79rem}
+  .kid{position:absolute;width:21.5rem;height:19.6rem;border:1px solid #26313f;border-radius:.5rem;cursor:pointer;
+    box-shadow:0 0 0 .6rem #030407}
+  .kid .cap{position:absolute;left:0;right:0;bottom:0;height:4.8rem;background:#0c111b;border-radius:0 0 .5rem .5rem}
+  .kid .bar{left:0;right:0;top:0}
+  .kid .ar{position:absolute;left:1rem;top:1.45rem;font-size:1.2rem;letter-spacing:.12rem;text-transform:uppercase;color:#9ab3c4}
+  .kid b{position:absolute;right:1rem;top:1.05rem;font-size:1.7rem}
+  .kid .tag{position:absolute;left:.6rem;top:.5rem;padding:0 .5rem;font-size:1rem;color:#9ab3c4;background:#05060a}
+  .kid.best{border-color:#f3c14b}
+  .kid.hit{border-color:#39e0c8}
+  .kid:hover{border-color:#fff;background:rgba(90,230,210,.07)}
+  .kid.wait:hover{border-color:#26313f;background:none}
+
+  /* ---- bestiarium ---- */
+  #dex{position:absolute;left:1rem;top:5.2rem;width:94rem;height:48.4rem;background:#030407;z-index:2}
+  #dex h2{position:absolute;left:0;top:.9rem;color:#39e0c8}
+  #dexSub{position:absolute;left:17rem;top:1.05rem;color:#9ab3c4}
+  #chips{position:absolute;left:0;top:4.2rem;width:95rem}
+  .chip{display:inline-block;font-size:.95rem;letter-spacing:.06rem;text-transform:uppercase;padding:0 .7rem;height:1.9rem;
+    line-height:1.8rem;border-radius:1rem;border:1px solid #2a3442;color:#8496ad;margin:0 .5rem .5rem 0}
+  .chip.has{color:#05060a;font-weight:700;border-color:transparent}
+  .card{position:absolute;width:14.8rem;height:18.4rem;background:#0c111b;border:1px solid #26313f;border-radius:.6rem;
+    overflow:hidden;cursor:pointer}
+  .card:hover{border-color:#39e0c8;background:#14202c}
+  .card img{display:block;width:100%;height:10.1rem;background:#05060a}
+  .card div{padding:0 .7rem;white-space:nowrap}
+  .card .n{color:#fff;font-style:italic;font-size:1.05rem;padding-top:.5rem}
+  .card .a{font-size:1rem;letter-spacing:.12rem;text-transform:uppercase}
+  .card .s{font-size:.92rem;color:#7f93a5;line-height:1.35;padding-top:.2rem}
+  .empty{position:absolute;left:0;top:16rem;width:94rem;text-align:center;font-size:1.3rem;line-height:1.7;color:#9ab3c4}
+
+  /* ---- uitleg en melding ---- */
+  #help{position:absolute;left:1rem;top:5.2rem;width:94rem;height:48.4rem;background:#070b12;border:1px solid #2f7f78;
+    border-radius:1rem;z-index:3;font-size:1.08rem;line-height:1.42}
+  #help div{position:absolute;top:1.4rem;width:28.6rem}
+  #help h2{color:#39e0c8;letter-spacing:.3rem;font-size:1.5rem;margin-bottom:.5rem}
+  #help h3{color:#fff;font-size:1.15rem;margin:1rem 0 .3rem}
+  #help p{color:#a9c4cf;margin:.5rem 0}
+  #help b{color:#e8fffb}
+  #toast{position:absolute;left:28.4rem;width:66.6rem;bottom:4.4rem;text-align:center;z-index:4;visibility:hidden;pointer-events:none}
+  #toast span{display:inline-block;padding:.7rem 1.4rem;border-radius:.8rem;background:#0e1622;border:1px solid #2f7f78;
+    font-size:1.2rem;line-height:1.5}
+  #toast b{color:#39e0c8}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="top">
+    <h1>VIVARIUM</h1>
+    <button id="tSaf" class="tab on" style="left:14.2rem;width:8.6rem">SAFARI</button>
+    <button id="tLab" class="tab" style="left:23.3rem;width:10rem">KWEEKLAB</button>
+    <button id="tDex" class="tab" style="left:33.8rem;width:11.6rem">BESTIARIUM</button>
+    <div id="rank">gevangen <b id="rCount">0</b> &nbsp; soorten <b id="rKinds">0</b>/12 &nbsp; contracten <b id="rCtr">0</b></div>
+    <button id="bFull" style="right:4.8rem;width:13rem">volledig scherm</button>
+    <button id="bHelp" style="right:0;width:4.2rem">?</button>
+  </div>
+
+  <div id="tank"><canvas id="c" role="img" aria-label="Kweekbak met 570 deeltjes in zes soorten"></canvas><div id="sorry"></div></div>
+  <div id="kids"></div>
+
+  <div class="pane" id="scan">
+    <div class="in" style="top:1rem">
+      <input id="seedIn" spellcheck="false" autocomplete="off" title="genetische code">
+      <button id="bLoad" style="right:0;width:8.2rem">laad</button>
+    </div>
+    <div class="in bar" style="top:5rem"><s id="lockFill"></s></div>
+    <div class="in" style="top:5.6rem" id="lockTxt">scanner gereed</div>
+    <div class="in" style="top:7.6rem" id="verdict">
+      <div id="vName"></div>
+      <div id="vArch"></div>
+      <div id="vRare"></div>
+    </div>
+    <div class="in" style="top:17.8rem" id="metrics"></div>
+    <button class="pri" id="bScan" style="left:1rem;top:28.9rem;width:14rem">nieuwe seed</button>
+    <button id="bMut" style="right:1rem;top:28.9rem;width:9.6rem">muteer</button>
+    <button class="warn" id="bCatch" disabled style="left:1rem;right:1rem;top:32.7rem;width:24.3rem">vang specimen</button>
+    <div class="in" style="top:36.6rem" id="ctr">
+      <div id="ctrT"></div>
+      <div id="ctrD"></div>
+      <div id="ctrP"></div>
+    </div>
+  </div>
+
+  <div class="pane" id="lab">
+    <h2 class="in" style="top:.9rem">KWEEKLAB</h2>
+    <div class="in sub" style="top:3.1rem">Kies elke generatie de nakomeling die het dichtst bij het kweekdoel komt; die wordt de ouder
+      van de volgende zes.</div>
+    <div class="in" style="top:9.2rem" id="goal">
+      <div id="gT"></div>
+      <div id="gD"></div>
+      <div id="gN"></div>
+      <div class="bar y" style="left:.8rem;right:.8rem;bottom:3.6rem"><s id="gBar"></s></div>
+    </div>
+    <div class="in" style="top:24.4rem">generatie <b id="lGen">1</b>/<b id="lGens">8</b> &nbsp;·&nbsp; beste <b id="lBest">–</b></div>
+    <div class="in" style="top:27rem">straling</div>
+    <button id="lLess" style="left:10.4rem;top:26.2rem;width:4.2rem;font-size:1.6rem">&minus;</button>
+    <b id="lRadV" style="position:absolute;left:15.4rem;top:26.9rem;width:4.4rem;text-align:center">0.18</b>
+    <button id="lMore" style="right:1rem;top:26.2rem;width:4.2rem;font-size:1.6rem">+</button>
+    <button id="lNew" style="left:1rem;top:30rem;width:24.3rem">nieuwe opdracht</button>
+    <button id="lTake" style="left:1rem;top:33.8rem;width:24.3rem">neem ouder mee naar safari</button>
+    <div class="in" style="top:37.6rem" id="labMsg"></div>
+  </div>
+
+  <div id="dex">
+    <h2>BESTIARIUM</h2>
+    <div id="dexSub"></div>
+    <button id="bPrev" style="right:31.4rem;top:.4rem;width:8.4rem">vorige</button>
+    <button id="bNext" style="right:22.4rem;top:.4rem;width:8.4rem">volgende</button>
+    <button id="bWipe" style="right:0;top:.4rem;width:20rem">wis alles</button>
+    <div id="chips"></div>
+    <div id="cards"></div>
+  </div>
+
+  <div id="help">
+    <div style="left:1.8rem">
+      <h2>VIVARIUM</h2>
+      <p>Een <b>kweekbak</b> met 570 deeltjes in zes soorten. Elke soort trekt de andere aan of stoot ze af volgens een
+      geheime 6&times;6-matrix &mdash; het <i>genoom</i> &mdash; die volledig vastligt door één <b>code</b>. Uit die simpele
+      krachten ontstaat vanzelf iets dat leeft. Jouw taak is het te vinden, te meten en te vangen.</p>
+      <h3>Safari</h3>
+      <p><b>Nieuwe seed</b> rolt een nieuw genoom. De scanner laat de bak eerst uitrazen en meet hem dan 180 stappen lang
+      door: aantal lichamen, kern, rek, rotatie, afgelegde afstand, koers, scheiding van de soorten en symmetrie. Daaruit
+      volgt het <b>archetype</b> en een Latijnse naam. Pas als de meting rond is, kun je het specimen <b>vangen</b>; het
+      belandt dan in je bestiarium.</p>
+      <p>Het oordeel ligt na dat ene venster vast, terwijl de bak gewoon doorleeft. Dat is met opzet: een grensgeval valt
+      per meetvenster net anders uit, en dan zou je vangst afhangen van het moment waarop je op OK drukt.</p>
+    </div>
+    <div style="left:32.6rem">
+      <h3 style="margin-top:0">Zeldzaamheid is gemeten, niet verzonnen</h3>
+      <p>Dezelfde simulatie is gedraaid over <b>4200 willekeurige seeds</b>. De grenzen tussen de twaalf archetypen liggen
+      op percentielen van die verdeling, dus &ldquo;zeldzaam&rdquo; betekent letterlijk: dit komt bij zoveel procent van
+      alle seeds voor. Een <b>Bloem</b> vind je bij ongeveer één op de honderd.</p>
+      <h3>Kweeklab</h3>
+      <p>Je krijgt een <b>kweekdoel</b>, zoals een Rotor of één lichaam met 70% van alle materie: iets wat maar 1 tot 8%
+      van alle seeds vanzelf haalt. Elke generatie toont de ouder en vijf gemuteerde nakomelingen, allemaal vanaf dezelfde
+      beginposities. Ze worden doorgemeten zoals in de safari; wie het dichtst bij het doel komt, krijgt een gele rand.
+      Kies zelf wie de volgende ouder wordt, en regel met <b>straling</b> hoe wild de mutaties zijn. Haalt er een het doel,
+      dan kun je dat genoom meenemen naar de safari. Na acht generaties is de opdracht voorbij.</p>
+    </div>
+    <div style="left:63.4rem">
+      <h3 style="margin-top:0">Wat de bak vasthoudt</h3>
+      <p>De bak is altijd exact even groot, want deeltjeszwermen zijn chaotisch: een afwijking in de laatste bit groeit
+      binnen honderden stappen uit tot een ander wezen. Zo levert dezelfde code overal hetzelfde organisme op, hier en op
+      je computer, en kun je een vondst delen.</p>
+      <h3>Met de afstandsbediening</h3>
+      <p>Wijs een knop aan en druk op <b>OK</b>. Een code van een ander vul je in het vak linksboven in: kies het vak, typ
+      de code en kies <b>laad</b>. Ligt het oordeel vast, druk dan op OK in de bak om de zwerm op te schrikken. Een vangst
+      in het bestiarium kies je om haar weer in de bak te laden.</p>
+      <p>Vangsten staan in de opslag van de browser van deze televisie. Op een ander apparaat heb je een eigen
+      bestiarium.</p>
+    </div>
+    <button id="helpClose" class="pri" style="right:1.8rem;bottom:1.4rem;width:28.6rem">sluiten</button>
+  </div>
+
+  <div id="toast"><span id="toastT"></span></div>
+  <div id="hud"></div>
+</div>
+
+<script>
+"use strict";
+// Vivarium voor de browser van een televisie. Die is zo oud als het toestel: een van 2017 heeft Chrome 47 aan boord.
+// Vandaar het ouderwetse JavaScript, en gewoon WebGL 1 om de bak te tekenen. Het spel is dat van vivarium.html: dezelfde
+// natuurkunde, metingen, archetypen, namen, contracten en kweekdoelen, tot op de laatste bit, en vangsten in hetzelfde
+// bestiarium. Alleen de bediening is anders: grote knoppen, voor een aanwijzer die met de afstandsbediening gaat.
+function $(id){return document.getElementById(id);}
+function now(){return window.performance&&performance.now?performance.now():Date.now();}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function rand32(){return (Math.random()*4294967296)>>>0;}
+
+/* ============================================================
+   1. SIMULATIE  (bit voor bit die van vivarium.html)
+   ============================================================ */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+// De kweekbak is ALTIJD exact 640x440 met 570 deeltjes, anders levert een seed een ander wezen op.
+var WORLD_W=640,WORLD_H=440,NPART=570,KSPEC=6,ASPECT=WORLD_W/WORLD_H;
+var DISH=0x5eed1a2b;   // de vaste startopstelling van de kweekschaal
+
+// Vingerafdruk van een genoom: identificeert gemuteerde organismen.
+function matHash(mat){
+  var h=0x811c9dc5,i;
+  for(i=0;i<mat.length;i++){
+    h^=Math.round(mat[i]*1000)&0xffff;
+    h=Math.imul(h,0x01000193);
+  }
+  return h>>>0;
+}
+
+function Sim(){
+  var n=NPART,W=WORLD_W,H=WORLD_H;
+  this.k=KSPEC;this.n=n;this.W=W;this.H=H;
+  this.force=11;this.beta=0.3;this.dt=0.02;
+  this.mat=new Float32Array(KSPEC*KSPEC);
+  this.x=new Float32Array(n);this.y=new Float32Array(n);
+  this.vx=new Float32Array(n);this.vy=new Float32Array(n);
+  this.typ=new Uint8Array(n);this.nxt=new Int32Array(n);
+  this.tx=new Float64Array(n);this.ty=new Float64Array(n);this.tp=new Float64Array(n);
+  this.tracking=false;this.custom=false;this.seed=0;
+  this.rMax=0.105*Math.min(W,H);
+  this.cols=Math.floor(W/this.rMax);
+  this.rows=Math.floor(H/this.rMax);
+  this.head=new Int32Array(this.cols*this.rows);
+}
+Sim.prototype={
+  matFromSeed:function(seed){
+    var r=mulberry32((seed>>>0)||1),k=this.k,i;
+    for(i=0;i<k*k;i++)this.mat[i]=r()*2-1;
+    this.seed=seed>>>0;this.custom=false;
+    return r;
+  },
+  // Gekweekte genomen starten altijd in dezelfde opstelling, de kweekschaal; organismen met een seed in de hunne.
+  populate:function(rnd){
+    var r=rnd||mulberry32(DISH),i;
+    for(i=0;i<this.n;i++){
+      this.x[i]=r()*this.W;this.y[i]=r()*this.H;
+      this.vx[i]=0;this.vy[i]=0;this.typ[i]=(r()*this.k)|0;
+    }
+  },
+  fromSeed:function(seed){this.populate(this.matFromSeed(seed));},
+  setMat:function(m){for(var i=0;i<this.mat.length;i++)this.mat[i]=m[i];this.custom=true;},
+  mutate:function(amt){
+    for(var i=0,v;i<this.mat.length;i++){
+      v=this.mat[i]+(Math.random()*2-1)*amt;
+      this.mat[i]=v<-1?-1:v>1?1:v;
+    }
+    this.custom=true;
+  },
+  track:function(){for(var i=0;i<this.n;i++)this.tx[i]=this.ty[i]=this.tp[i]=0;this.tracking=true;},
+  grid:function(){
+    var n=this.n,x=this.x,y=this.y,cols=this.cols,rows=this.rows,head=this.head,nxt=this.nxt,cw=this.W/cols,ch=this.H/rows;
+    var i,c,cx,cy;
+    for(c=0;c<head.length;c++)head[c]=-1;
+    for(i=0;i<n;i++){
+      cx=(x[i]/cw)|0;if(cx>=cols)cx=cols-1;else if(cx<0)cx=0;
+      cy=(y[i]/ch)|0;if(cy>=rows)cy=rows-1;else if(cy<0)cy=0;
+      c=cy*cols+cx;nxt[i]=head[c];head[c]=i;
+    }
+  },
+  step:function(st){   // st: roeren in de bak; alleen de safaribak krijgt het mee, en pas na het oordeel
+    var n=this.n,x=this.x,y=this.y,vx=this.vx,vy=this.vy,typ=this.typ,nxt=this.nxt,head=this.head,cols=this.cols,rows=this.rows;
+    var mat=this.mat,k=this.k,W=this.W,H=this.H,rM=this.rMax,r2=rM*rM,cw=W/cols,ch=H/rows;
+    var ff=Math.SQRT1_2,fpf=rM*this.force,beta=this.beta,ib=1/(1-beta),dt=this.dt,tk=this.tracking;
+    var i,j,fx,fy,xi,yi,ti,cx,cy,ox,oy,ccy,dx,dy,d2,d,rr,f,id,nvx,nvy,md,pp;
+    this.grid();
+    for(i=0;i<n;i++){
+      fx=0;fy=0;xi=x[i];yi=y[i];ti=typ[i]*k;
+      cx=(xi/cw)|0;if(cx>=cols)cx=cols-1;else if(cx<0)cx=0;
+      cy=(yi/ch)|0;if(cy>=rows)cy=rows-1;else if(cy<0)cy=0;
+      for(oy=-1;oy<=1;oy++){
+        ccy=((cy+oy+rows)%rows)*cols;
+        for(ox=-1;ox<=1;ox++){
+          j=head[ccy+((cx+ox+cols)%cols)];
+          while(j!==-1){
+            if(j!==i){
+              dx=x[j]-xi;dy=y[j]-yi;
+              if(dx>W*.5)dx-=W;else if(dx<-W*.5)dx+=W;
+              if(dy>H*.5)dy-=H;else if(dy<-H*.5)dy+=H;
+              d2=dx*dx+dy*dy;
+              if(d2>0&&d2<r2){
+                d=Math.sqrt(d2);rr=d/rM;
+                if(rr<beta)f=rr/beta-1;
+                else f=mat[ti+typ[j]]*(1-Math.abs(2*rr-1-beta)*ib);
+                id=f/d;fx+=dx*id;fy+=dy*id;
+              }
+            }
+            j=nxt[j];
+          }
+        }
+      }
+      nvx=vx[i]*ff+fx*fpf*dt;nvy=vy[i]*ff+fy*fpf*dt;
+      if(st&&st.on){
+        dx=xi-st.x;dy=yi-st.y;md=Math.sqrt(dx*dx+dy*dy);
+        if(md<st.r&&md>0){pp=(1-md/st.r)*st.s/md;nvx+=dx*pp;nvy+=dy*pp;}
+      }
+      vx[i]=nvx;vy[i]=nvy;
+    }
+    for(i=0;i<n;i++){
+      dx=vx[i]*dt;dy=vy[i]*dt;
+      if(tk){this.tx[i]+=dx;this.ty[i]+=dy;this.tp[i]+=Math.sqrt(dx*dx+dy*dy);}
+      x[i]+=dx;y[i]+=dy;
+      if(x[i]<0)x[i]+=W;else if(x[i]>=W)x[i]-=W;
+      if(y[i]<0)y[i]+=H;else if(y[i]>=H)y[i]-=H;
+    }
+  }
+};
+
+/* ============================================================
+   2. MEETMODULE  (dezelfde als in vivarium.html)
+   ============================================================ */
+function wrapD(d,L){return d>L*.5?d-L:(d<-L*.5?d+L:d);}
+var MIN_BODY=8;
+
+// Eén burenpas levert zowel de clusterindeling als de soortscheiding.
+function analyse(s){
+  var n=s.n,x=s.x,y=s.y,typ=s.typ,cols=s.cols,rows=s.rows,head=s.head,nxt=s.nxt,W=s.W,H=s.H,k=s.k;
+  var link=s.rMax*0.6,l2=link*link,r2=s.rMax*s.rMax,cw=W/cols,ch=H/rows,par=new Int32Array(n),at=new Int32Array(n),groups=[];
+  var same=0,tot=0,i,j,cx,cy,ox,oy,ccy,dx,dy,d2,a,b,e=1/k;
+  function find(i){while(par[i]!==i){par[i]=par[par[i]];i=par[i];}return i;}
+  s.grid();
+  for(i=0;i<n;i++){par[i]=i;at[i]=-1;}
+  for(i=0;i<n;i++){
+    cx=(x[i]/cw)|0;if(cx>=cols)cx=cols-1;else if(cx<0)cx=0;
+    cy=(y[i]/ch)|0;if(cy>=rows)cy=rows-1;else if(cy<0)cy=0;
+    for(oy=-1;oy<=1;oy++){
+      ccy=(cy+oy+rows)%rows;
+      for(ox=-1;ox<=1;ox++){
+        j=head[ccy*cols+((cx+ox+cols)%cols)];
+        while(j!==-1){
+          if(j>i){
+            dx=wrapD(x[j]-x[i],W);dy=wrapD(y[j]-y[i],H);d2=dx*dx+dy*dy;
+            if(d2<r2){
+              tot++;if(typ[i]===typ[j])same++;
+              if(d2<l2){a=find(i);b=find(j);if(a!==b)par[b]=a;}
+            }
+          }
+          j=nxt[j];
+        }
+      }
+    }
+  }
+  for(i=0;i<n;i++){a=find(i);if(at[a]<0){at[a]=groups.length;groups.push([]);}groups[at[a]].push(i);}
+  return {groups:groups,seg:tot?(same/tot-e)/(1-e):0};
+}
+
+function clusterStats(s,idx){
+  var x=s.x,y=s.y,vx=s.vx,vy=s.vy,W=s.W,H=s.H,N=idx.length,TAU=Math.PI*2;
+  var sx=0,cxa=0,sy=0,cya=0,q,i,m,ax,ay,dx,dy,rx,ry,ux,uy,r,c,sn,cm,sm,nc,ns,A;
+  for(q=0;q<N;q++){
+    i=idx[q];ax=x[i]/W*TAU;ay=y[i]/H*TAU;
+    cxa+=Math.cos(ax);sx+=Math.sin(ax);cya+=Math.cos(ay);sy+=Math.sin(ay);
+  }
+  var gx=((Math.atan2(sx/N,cxa/N)+TAU)%TAU)/TAU*W,gy=((Math.atan2(sy/N,cya/N)+TAU)%TAU)/TAU*H;
+  var mxx=0,myy=0,mxy=0,spread=0,L=0,rvSum=0,mvx=0,mvy=0,spd=0,dxs=new Float64Array(N),dys=new Float64Array(N);
+  for(q=0;q<N;q++){
+    i=idx[q];dx=wrapD(x[i]-gx,W);dy=wrapD(y[i]-gy,H);
+    dxs[q]=dx;dys[q]=dy;
+    mxx+=dx*dx;myy+=dy*dy;mxy+=dx*dy;
+    spread+=Math.sqrt(dx*dx+dy*dy);
+    mvx+=vx[i];mvy+=vy[i];
+  }
+  mvx/=N;mvy/=N;
+  for(q=0;q<N;q++){
+    i=idx[q];rx=dxs[q];ry=dys[q];
+    ux=vx[i]-mvx;uy=vy[i]-mvy;
+    L+=rx*uy-ry*ux;
+    rvSum+=Math.sqrt((rx*rx+ry*ry)*(ux*ux+uy*uy));
+    spd+=Math.sqrt(vx[i]*vx[i]+vy[i]*vy[i]);
+  }
+  mxx/=N;myy/=N;mxy/=N;spread/=N;spd/=N;
+  var tr=mxx+myy,det=mxx*myy-mxy*mxy,disc=Math.max(0,tr*tr/4-det);
+  var l1=tr/2+Math.sqrt(disc),l2=Math.max(1e-9,tr/2-Math.sqrt(disc));
+  // n-voudige symmetrie, uit de machten van de eenheidsvectoren
+  var symOrder=0,symStr=0,reS=new Float64Array(9),imS=new Float64Array(9);
+  for(q=0;q<N;q++){
+    dx=dxs[q];dy=dys[q];r=Math.sqrt(dx*dx+dy*dy);
+    if(r<1e-9)continue;
+    c=dx/r;sn=dy/r;cm=c;sm=sn;
+    for(m=2;m<=8;m++){
+      nc=cm*c-sm*sn;ns=sm*c+cm*sn;cm=nc;sm=ns;
+      reS[m]+=cm;imS[m]+=sm;
+    }
+  }
+  for(m=2;m<=8;m++){
+    A=Math.sqrt(reS[m]*reS[m]+imS[m]*imS[m])/N;
+    if(A>symStr){symStr=A;symOrder=m;}
+  }
+  return {size:N,spread:spread/s.rMax,elong:Math.sqrt(l1/l2),
+    spin:rvSum>0?L/rvSum:0,drift:spd>1e-9?Math.sqrt(mvx*mvx+mvy*mvy)/spd:0,
+    speed:spd/s.rMax,symOrder:symOrder,symStr:symStr};
+}
+
+function snapshot(s){
+  var a=analyse(s),cs=a.groups,stats=[],dust=0,i,w,st,d,allSpeed=0;
+  var wsum=0,spread=0,elong=0,spin=0,drift=0,speed=0,symStr=0,symOrder=0,big=0;
+  for(i=0;i<cs.length;i++)if(cs[i].length>=MIN_BODY){st=clusterStats(s,cs[i]);st.at=i;stats.push(st);}else dust+=cs[i].length;
+  stats.sort(function(a,b){return b.size-a.size||a.at-b.at;});   // oude browsers husselen wat even groot is, en dan telt een ander lichaam
+  for(i=0;i<stats.length;i++){
+    st=stats[i];w=st.size;wsum+=w;
+    spread+=st.spread*w;elong+=st.elong*w;spin+=st.spin*w;
+    drift+=st.drift*w;speed+=st.speed*w;
+  }
+  if(stats.length){symStr=stats[0].symStr;symOrder=stats[0].symOrder;big=stats[0].size/s.n;}
+  d=wsum||1;
+  for(i=0;i<s.n;i++)allSpeed+=Math.sqrt(s.vx[i]*s.vx[i]+s.vy[i]*s.vy[i]);
+  return {bodies:stats.length,dustFrac:dust/s.n,biggest:big,
+    spread:spread/d,elong:elong/d,spin:spin/d,drift:drift/d,speed:speed/d,
+    symOrder:symOrder,symStr:symStr,seg:a.seg,energy:allSpeed/s.n/s.rMax};
+}
+
+var KEYS=["bodies","dustFrac","biggest","spread","elong","spin","drift","speed","symOrder","symStr","seg","energy"];
+
+function aggregate(snaps,s){
+  var m={},len=snaps.length,cv=0,net=0,path=0,straight=0,i,q,k,v,d;
+  function mean(f){for(var t=0,j=0;j<len;j++)t+=f(snaps[j]);return t/len;}
+  for(i=0;i<KEYS.length;i++){k=KEYS[i];m[k]=mean(function(x){return x[k];});}
+  m.spin=mean(function(x){return Math.abs(x.spin);});
+  for(q=0;q<3;q++){
+    k=["bodies","spread","biggest"][q];
+    v=mean(function(x){return (x[k]-m[k])*(x[k]-m[k]);});
+    cv+=Math.sqrt(v)/Math.max(1e-6,Math.abs(m[k]));
+  }
+  m.stability=1/(1+cv/3*4);
+  m.symOrder=Math.round(m.symOrder);
+  for(i=0;i<s.n;i++){
+    d=Math.sqrt(s.tx[i]*s.tx[i]+s.ty[i]*s.ty[i]);
+    net+=d;path+=s.tp[i];straight+=s.tp[i]>1e-9?d/s.tp[i]:0;
+  }
+  m.travel=net/s.n/s.rMax;
+  m.path=path/s.n/s.rMax;
+  m.straight=straight/s.n;
+  return m;
+}
+
+/* ---- classificatie: drempels komen uit de offline steekproef ---- */
+var ARCH={
+  Bloem:      {c:"#ff6fae",d:"radiaal symmetrisch lichaam met duidelijke armen"},
+  Ketting:    {c:"#f3c14b",d:"langgerekte, kronkelende strengen"},
+  Nevel:      {c:"#8fa3c8",d:"losse deeltjeswolk zonder samenhangend lichaam"},
+  Satellieten:{c:"#ff9d5c",d:"kern met kleinere lichamen eromheen"},
+  Rotor:      {c:"#c98bd6",d:"draaiend lichaam met eigen impulsmoment"},
+  Membraan:   {c:"#5ce29a",d:"soorten scheiden zich in vliezen en schillen"},
+  Storm:      {c:"#ff7a45",d:"hoge energie, koersloos gewoel"},
+  Zwemmer:    {c:"#39e0c8",d:"samenhangend lichaam op een vaste koers"},
+  Zwerm:      {c:"#e2613a",d:"één grote, wijd uitgesmeerde massa"},
+  Kristal:    {c:"#9fd8ff",d:"vrijwel stilstaand, bevroren weefsel"},
+  Drijver:    {c:"#7fb2d9",d:"traag drijvende lichamen, nauwelijks verplaatsing"},
+  Kolonie:    {c:"#b8c4d8",d:"meerdere losse lichamen naast elkaar"}
+};
+// Hoe vaak een archetype voorkomt, gemeten over 4200 willekeurige seeds.
+var POP={Kolonie:0.3840,Drijver:0.1574,Kristal:0.0812,Zwerm:0.0679,Zwemmer:0.0598,
+  Storm:0.0474,Membraan:0.0467,Rotor:0.0424,Satellieten:0.0398,Nevel:0.0362,
+  Ketting:0.0269,Bloem:0.0105};
+
+// De volgorde bepaalt welk kenmerk voorrang krijgt als een organisme meerdere dingen tegelijk doet.
+function classify(m){
+  if(m.dustFrac>0.24&&m.biggest<0.35)               return "Nevel";
+  if(m.energy<0.22&&m.stability>0.55)               return "Kristal";
+  if(m.spin>0.26)                                   return "Rotor";
+  if(m.elong>2.45)                                  return "Ketting";
+  if(m.symStr>0.58&&m.bodies<=12)                   return "Bloem";
+  if(m.seg>0.25)                                    return "Membraan";
+  if(m.travel>3.5&&m.straight>0.75)                 return "Zwemmer";
+  if(m.energy>2.0)                                  return "Storm";
+  if(m.biggest>0.58)                                return "Zwerm";
+  if(m.bodies>=4&&m.biggest>0.30&&m.dustFrac>0.12)  return "Satellieten";
+  if(m.travel<0.8&&m.bodies>=3)                     return "Drijver";
+  return "Kolonie";
+}
+function rarity(arch){
+  var p=POP[arch]||0.1;
+  return {p:p,t:p<0.015?"legendarisch":p<0.04?"zeer zeldzaam":p<0.08?"zeldzaam":p<0.20?"ongewoon":"algemeen"};
+}
+
+/* ---- naamgeving: ligt vast door de seed ---- */
+var GENUS={Nevel:"Nebula",Kristal:"Crystallum",Ketting:"Catena",Rotor:"Rotula",
+  Zwemmer:"Natator",Satellieten:"Comitatus",Membraan:"Membrana",Zwerm:"Grex",
+  Kolonie:"Colonia",Bloem:"Flos",Storm:"Tempestas",Drijver:"Quies"};
+var SYL=["ax","bel","cor","dus","el","fer","gil","hor","ix","lum","mor","nix","ol","pex",
+  "quor","ris","sol","tus","ul","vex","xan","yr","zon","ther","dra","phos","mir","cen"];
+function latin(seed,arch){
+  var r=mulberry32((seed>>>0)^0x5bf03635),s="",parts=2+(r()<0.35?1:0),i;
+  for(i=0;i<parts;i++)s+=SYL[(r()*SYL.length)|0];
+  return (GENUS[arch]||"Incognita")+" "+s;
+}
+function code(s){s=(s>>>0).toString(36);while(s.length<6)s="0"+s;return s;}
+
+/* ============================================================
+   3. TEKENEN
+   ------------------------------------------------------------
+   Elk deeltje is een stip die licht geeft. Het licht van verschillende soorten telt op, dat van één soort niet, en wat
+   er stond vervaagt met elke tik. Dat gaat in drie beurten, zo eenvoudig dat een chip die alleen halve precisie en
+   8 bits per kleur kent het ook kan: de stippen van telkens drie soorten in het rood, groen en blauw van een masker;
+   het vorige beeld, vervaagd, met het licht van beide maskers erbij; en dat naar het scherm. In het kweeklab staan er
+   zes bakken tegelijk in hetzelfde beeld, elk achter het venster van zijn kaart.
+   ============================================================ */
+var TANK=66.6,KID=21.5,KIDX=22.55,KIDY=21.4,KIDTOP=2.4;   // breedte van de bak en van een venster in het lab, en waar de vensters staan, in rem
+var stir={on:false,held:false,left:0,x:0,y:0,r:0,s:0};
+var sim=new Sim(),rem=20,cols=new Float32Array(18);
+(function(){   // zes kleuren van de regenboog; iets donkerder dan de bron, want opgeteld licht slaat snel naar wit door
+  for(var i=0;i<6;i++)for(var j=0;j<3;j++){var k=([0,8,4][j]+i*2)%12;cols[i*3+j]=0.52-0.456*clamp(Math.min(k-3,9-k),-1,1);}
+})();
+var gl=null,P={},trail=[],masks=[],nowT=0,bTri,bVert,cv=$("c"),pw=1,ph=1,fresh=true,wipe=true;   // het beeld is pw bij ph beeldpunten
+var verts=new Float32Array(6*NPART*4),first=0,count=0,gpu="";   // plaats voor zes bakken: die van het kweeklab
+var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
+var VS_DOT=["precision highp float;",
+  "attribute vec4 aC;uniform vec3 uSize;",   // plaats in beeldpunten, straal en soort; het beeld, en de eerste soort van dit masker
+  "varying vec2 vR;varying vec3 vM;",
+  "void main(){",
+  "  vR=vec2(aC.z+.5,2.*aC.z+2.);vM=1.-min(abs(vec3(aC.w-uSize.z)-vec3(0.,1.,2.)),1.);",
+  "  gl_PointSize=vR.y;gl_Position=vec4(aC.x/uSize.x*2.-1.,1.-aC.y/uSize.y*2.,0.,1.);",
+  "}"].join("\n");
+var FS_DOT="varying vec2 vR;varying vec3 vM;void main(){gl_FragColor=vec4(vM*clamp(vR.x-length(gl_PointCoord-.5)*vR.y,0.,1.),1.);}";
+var VS_FULL="attribute vec2 aC;varying vec2 vUv;void main(){vUv=aC*.5+.5;gl_Position=vec4(aC,0.,1.);}";
+var FS_TRAIL=["varying vec2 vUv;uniform sampler2D uOld,uA,uB;uniform vec3 uCol[6];uniform vec2 uFade;",
+  "const vec3 deep=vec3(.0196,.0235,.0392);",   // #05060a
+  "void main(){",
+  "  vec3 c=texture2D(uOld,vUv).rgb,a=texture2D(uA,vUv).rgb,b=texture2D(uB,vUv).rgb;",
+  "  c=max(mix(c,deep,uFade.x)-uFade.y,deep);",   // het tweede haalt het laatste grijs weg, dat door afronding zou blijven staan
+  "  c+=a.r*uCol[0]+a.g*uCol[1]+a.b*uCol[2]+b.r*uCol[3]+b.g*uCol[4]+b.b*uCol[5];",
+  "  gl_FragColor=vec4(min(c,1.),1.);",
+  "}"].join("\n");
+var FS_SHOW="varying vec2 vUv;uniform sampler2D uOld;uniform float uLight;void main(){gl_FragColor=vec4(texture2D(uOld,vUv).rgb*uLight,1.);}";
+function program(vs,fs){
+  var p=gl.createProgram(),src=[vs,PREC+fs],i,s;
+  for(i=0;i<2;i++){
+    s=gl.createShader(i?gl.FRAGMENT_SHADER:gl.VERTEX_SHADER);gl.shaderSource(s,src[i]);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)&&!gl.isContextLost())throw new Error("shader: "+gl.getShaderInfoLog(s));
+    gl.attachShader(p,s);
+  }
+  gl.bindAttribLocation(p,0,"aC");gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error("program: "+gl.getProgramInfoLog(p));
+  p.u={};for(i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS)-1;i>=0;i--){
+    s=gl.getActiveUniform(p,i).name;p.u[s.replace("[0]","")]=gl.getUniformLocation(p,s);}
+  return p;
+}
+function target(){
+  var t=gl.createTexture(),f=gl.createFramebuffer(),c=gl.TEXTURE_2D;
+  gl.bindTexture(c,t);gl.texImage2D(c,0,gl.RGBA,pw,ph,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(c,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(c,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.texParameteri(c,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(c,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,c,t,0);
+  gl.clearColor(5/255,6/255,10/255,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  return {t:t,f:f};
+}
+function buffer(data,use){var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,use);return b;}
+function makeGL(){
+  var o={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false},x;
+  gl=cv.getContext("webgl",o)||cv.getContext("experimental-webgl",o);
+  if(!gl)throw new Error("geen WebGL");
+  x=gl.getExtension("WEBGL_debug_renderer_info");if(x)gpu=" &nbsp;·&nbsp; "+gl.getParameter(x.UNMASKED_RENDERER_WEBGL);
+  P.dot=program(VS_DOT,FS_DOT);P.trail=program(VS_FULL,FS_TRAIL);P.show=program(VS_FULL,FS_SHOW);
+  bTri=buffer(new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);bVert=buffer(verts.byteLength,gl.DYNAMIC_DRAW);
+  gl.disable(gl.DITHER);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);gl.enableVertexAttribArray(0);trail=[];masks=[];resize();
+  $("sorry").innerHTML="";cv.style.visibility="";
+}
+function resize(){
+  var iw=Math.max(1,window.innerWidth),ih=Math.max(1,window.innerHeight),s=LV[lv]*Math.min(window.devicePixelRatio||1,1080/ih);
+  var was=trail[nowT],a=trail.concat(masks),i;
+  rem=Math.min(iw/96,ih/54);document.documentElement.style.fontSize=rem+"px";
+  pw=Math.max(16,Math.round(TANK*rem*s));ph=Math.round(pw/ASPECT);cv.width=pw;cv.height=ph;fresh=true;
+  if(!gl)return;
+  trail=[target(),target()];masks=[target(),target()];nowT=0;
+  if(was){filter(was,gl.LINEAR);show(was,trail[0],1);}   // de sporen gaan mee
+  for(i=0;i<a.length;i++){gl.deleteTexture(a[i].t);gl.deleteFramebuffer(a[i].f);}
+}
+function filter(o,f){gl.bindTexture(gl.TEXTURE_2D,o.t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,f);}
+function full(p,from,to){   // klaar voor één driehoek over het hele beeld
+  gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,pw,ph);
+  gl.clear(gl.COLOR_BUFFER_BIT);   // anders haalt de chip van een televisie eerst op wat er stond
+  gl.useProgram(p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,from.t);gl.uniform1i(p.u.uOld,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bTri);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+}
+function show(from,to,light){full(P.show,from,to);gl.uniform1f(P.show.u.uLight,light);gl.drawArrays(gl.TRIANGLES,0,3);}
+function dots(s,ox,oy,sc,rad,half){   // de drie eerste of de drie laatste soorten van een bak
+  for(var i=0,o=count*4,t=s.typ;i<NPART;i++)if(t[i]>2===half>0){
+    verts[o++]=ox+s.x[i]*sc;verts[o++]=oy+s.y[i]*sc;verts[o++]=rad;verts[o++]=t[i];count++;}
+}
+// s: het aantal tikken sinds het vorige beeld, want de sporen vervagen per tik
+function draw(s,light){
+  var i,g,q=pw/TANK,u;
+  if(wipe){wipe=false;gl.clearColor(5/255,6/255,10/255,1);for(i=0;i<2;i++){gl.bindFramebuffer(gl.FRAMEBUFFER,trail[i].f);gl.clear(gl.COLOR_BUFFER_BIT);}}
+  if(s){
+    for(g=0,count=0;g<2;g++){
+      if(lab.on)for(i=0;i<lab.kids.length;i++)dots(lab.kids[i].s,(i%3)*KIDX*q,(KIDTOP+(i>2?KIDY:0))*q,KID/WORLD_W*q,Math.max(0.7,2.6*KID/WORLD_W*q),g);
+      else dots(sim,0,0,pw/WORLD_W,Math.max(0.8,1.65*pw/WORLD_W),g);
+      if(!g)first=count;
+    }
+    gl.useProgram(P.dot);gl.enable(gl.BLEND);gl.clearColor(0,0,0,1);u=P.dot.u;
+    gl.bindBuffer(gl.ARRAY_BUFFER,bVert);gl.bufferSubData(gl.ARRAY_BUFFER,0,verts.subarray(0,count*4));gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);
+    for(g=0;g<2;g++){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,masks[g].f);gl.viewport(0,0,pw,ph);gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform3f(u.uSize,pw,ph,g*3);gl.drawArrays(gl.POINTS,g?first:0,g?count-first:first);
+    }
+    gl.disable(gl.BLEND);full(P.trail,trail[nowT],trail[1-nowT]);nowT=1-nowT;u=P.trail.u;
+    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,masks[0].t);gl.uniform1i(u.uA,1);
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,masks[1].t);gl.uniform1i(u.uB,2);
+    gl.uniform3fv(u.uCol,cols);gl.uniform2f(u.uFade,1-Math.pow(lab.on?0.91:0.80,s),0.5*s/255);gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+  show(trail[nowT],null,light);
+}
+
+/* ============================================================
+   4. SCANNER: warmdraaien -> meetvenster -> classificatie
+   ============================================================ */
+var WARM=420,SPAN=180,EVERY=30,BOOST=3;   // warmdraaien gaat op 3x snelheid
+var S={phase:"warm",f:0,snaps:[],m:null,arch:null,locked:false},said={};
+// Alleen wat verandert gaat naar de bladzijde: elke wijziging kost een televisie tijd.
+function say(id,html){if(said[id]!==html){said[id]=html;$(id).innerHTML=html;}}
+function long_(id,part){var w=Math.round(clamp(part,0,1)*100)+"%";if(said[id]!==w){said[id]=w;$(id).style.width=w;}}
+
+function rescan(seed,keepMatrix){
+  if(!keepMatrix)sim.fromSeed(seed);
+  else sim.populate();
+  S.phase="warm";S.f=0;S.snaps=[];S.m=null;S.arch=null;S.locked=false;
+  sim.tracking=false;
+  $("seedIn").value=sim.custom?"gemuteerd":code(sim.seed);
+  $("bCatch").disabled=true;
+  say("bCatch","vang specimen");
+  paintMetrics(null);
+  $("verdict").className="in";
+  say("vName","—");
+  say("vArch","niet geclassificeerd");$("vArch").style.color="";
+  say("vRare","stabiliseer het organisme om te classificeren");
+}
+
+function scanTick(){
+  if(S.phase==="warm"){
+    for(var b=0;b<BOOST;b++){sim.step();S.f++;if(S.f>=WARM)break;}
+    setLock(S.f/(WARM+SPAN),"stabiliseren · "+((S.f/WARM*100)|0)+"%");
+    if(S.f>=WARM){S.phase="measure";S.f=0;S.snaps=[];sim.track();}
+    return;
+  }
+  if(S.phase==="idle"){   // het oordeel staat vast; de bak leeft door en je mag roeren
+    stir.on=stir.held||stir.left>0;stir.left--;sim.step(stir);return;
+  }
+  // Zelfde volgorde als de offline steekproef: eerst meten, dan stappen. Eén stap
+  // verschil kan bij grensgevallen een ander archetype opleveren.
+  if(S.f%EVERY===0){
+    S.snaps.push(snapshot(sim));
+    if(S.f>=SPAN){
+      S.m=aggregate(S.snaps,sim);
+      S.arch=classify(S.m);
+      S.locked=true;
+      S.phase="idle";   // precies één meetvenster, net als de offline steekproef
+      sim.tracking=false;
+      showVerdict();
+      setLock(1,"vastgelegd");
+      return;
+    }
+  }
+  sim.step();
+  S.f++;
+  setLock((WARM+S.f)/(WARM+SPAN),"meten · "+((S.f/SPAN*100)|0)+"%");
+}
+function setLock(f,txt){long_("lockFill",f);say("lockTxt",txt);}
+
+/* metriek-uitlezing */
+function two(v){return v.toFixed(2);}
+var SHOW=[
+  {k:"bodies",   t:"lichamen", max:24,f:function(v){return v.toFixed(1);}},
+  {k:"biggest",  t:"kern",     max:1, f:function(v){return (v*100|0)+"%";}},
+  {k:"spread",   t:"omvang",   max:4, f:two},
+  {k:"elong",    t:"rek",      max:4, f:two},
+  {k:"spin",     t:"rotatie",  max:1, f:two},
+  {k:"travel",   t:"afstand",  max:6, f:two},
+  {k:"straight", t:"koers",    max:1, f:two},
+  {k:"seg",      t:"scheiding",max:1, f:two},
+  {k:"symStr",   t:"symmetrie",max:1, f:two},
+  {k:"stability",t:"stabiel",  max:1, f:two}
+];
+(function(){
+  for(var i=0,h="";i<SHOW.length;i++)h+='<div class="m" style="left:'+(i%2?12.6:0)+'rem;top:'+(i>>1)*2.1+'rem">'+SHOW[i].t+
+    '<b id="v'+i+'"></b><div class="bar"><s id="w'+i+'"></s></div></div>';
+  $("metrics").innerHTML=h;
+})();
+function paintMetrics(m){
+  for(var i=0,d;i<SHOW.length;i++){d=SHOW[i];long_("w"+i,m?m[d.k]/d.max:0);say("v"+i,m?d.f(m[d.k]):"–");}
+}
+
+function had(id){for(var i=0;i<dex.length;i++)if(dex[i].id===id)return true;return false;}
+function many(arch){for(var i=0,n=0;i<dex.length;i++)if(!arch||dex[i].arch===arch)n++;return n;}
+function kinds(){var n=0,a;for(a in ARCH)if(many(a))n++;return n;}
+function currentId(){return sim.custom?"m"+hashMatrix():code(sim.seed);}
+function showVerdict(){
+  var a=S.arch,r=rarity(a),got=had(currentId());
+  $("verdict").className="in live";
+  say("vName",latin(sim.custom?hashMatrix():sim.seed,a));
+  say("vArch",a+(many(a)?"":' <span class="new">nieuw</span>'));$("vArch").style.color=ARCH[a].c;
+  say("vRare",ARCH[a].d+"<br><b>"+r.t+"</b> · "+(r.p*100).toFixed(1)+"% van alle seeds");
+  $("bCatch").disabled=got;
+  say("bCatch",got?"al in bestiarium":"vang specimen");
+  paintMetrics(S.m);
+  checkContract();
+}
+// gemuteerde organismen hebben geen seed meer: hun genoom-vingerafdruk dient als naam
+function hashMatrix(){return matHash(sim.mat);}
+
+/* ============================================================
+   5. BESTIARIUM
+   ============================================================ */
+var DEXKEY="vivarium.dex.v1";
+// Zonder opslag houden we de vangsten alleen in het geheugen, zodat het spel blijft werken.
+var store={
+  get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}},
+  set:function(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return false;}}
+};
+var dex=[],page=0,PAGE=12,wiping=0;
+try{dex=JSON.parse(store.get(DEXKEY,"[]"));}catch(e){}
+if(!(dex instanceof Array))dex=[];
+function saveDex(){
+  var ok=store.set(DEXKEY,JSON.stringify(dex));
+  if(!ok)toast("opslag vol of niet beschikbaar — alleen deze sessie");
+  refreshRank();
+  return ok;
+}
+function refreshRank(){say("rCount",""+dex.length);say("rKinds",""+kinds());say("rCtr",""+contractsDone);}
+function thumb(){
+  var t=document.createElement("canvas"),g;
+  t.width=336;t.height=Math.round(336/ASPECT);
+  g=t.getContext("2d");
+  g.fillStyle="#05060a";g.fillRect(0,0,t.width,t.height);
+  if(gl&&!gl.isContextLost()){show(trail[nowT],null,1);g.drawImage(cv,0,0,t.width,t.height);}   // eerst opnieuw getoond, want de chip bewaart het beeld niet
+  return t.toDataURL("image/png");
+}
+function capture(){
+  if(!S.locked)return;
+  var id=currentId(),a=S.arch,m=S.m,weg,regels,klaar;
+  if(had(id)){toast("dit specimen zit al in je bestiarium");return;}
+  dex.unshift({
+    id:id,seed:sim.custom?null:sim.seed,
+    mat:sim.custom?Array.prototype.slice.call(sim.mat):null,   // onafgerond: één cijfer verschil is na 600 stappen een ander wezen
+    arch:a,name:latin(sim.custom?hashMatrix():sim.seed,a),
+    m:{bodies:+m.bodies.toFixed(1),spin:+m.spin.toFixed(2),travel:+m.travel.toFixed(2),
+       sym:m.symOrder,symStr:+m.symStr.toFixed(2),seg:+m.seg.toFixed(2),
+       stab:+m.stability.toFixed(2)},
+    img:thumb(),ts:Date.now()
+  });
+  weg=dex.length>120?dex.pop():null;
+  regels=["gevangen: <b>"+dex[0].name+"</b> · "+rarity(a).t];
+  if(weg)regels.push("bestiarium vol (120) · oudste vangst <b>"+weg.name+"</b> vervallen");
+  if(!saveDex())regels.push("opslaan mislukt · deze vangst blijft alleen deze sessie");
+  $("bCatch").disabled=true;
+  say("bCatch","al in bestiarium");
+  klaar=checkContract(true);
+  if(klaar)regels.push("contract voltooid · <b>"+klaar+"</b>");
+  toast(regels.join("<br>"),1000+1600*regels.length);   // één melding, zodat niets een ander overschrijft
+}
+function renderDex(){
+  var h="",a,n,i,e,box=$("cards"),pages=Math.max(1,Math.ceil(dex.length/PAGE));
+  for(a in ARCH){
+    n=many(a);
+    h+='<span class="chip'+(n?' has" style="background:'+ARCH[a].c:'')+'">'+(n?a+" "+n:"?????")+"</span>";
+  }
+  $("chips").innerHTML=h;page=clamp(page,0,pages-1);
+  $("dexSub").innerHTML=dex.length?dex.length+(dex.length===1?" specimen · ":" specimens · ")+kinds()+" van 12"+
+    (pages>1?" · bladzijde "+(page+1)+" van "+pages:""):"";
+  $("bPrev").style.display=$("bNext").style.display=pages>1?"":"none";$("bPrev").disabled=!page;$("bNext").disabled=page>pages-2;
+  wiping=0;$("bWipe").innerHTML="wis alles";$("bWipe").style.display=dex.length?"":"none";
+  box.innerHTML=dex.length?"":'<div class="empty">Nog niets gevangen.<br>Ga terug naar de safari, stabiliseer een organisme '+
+    "en kies <b>vang specimen</b>.</div>";
+  for(i=page*PAGE;i<dex.length&&i<(page+1)*PAGE;i++){
+    e=dex[i];n=i-page*PAGE;a=document.createElement("div");a.className="card";
+    a.style.left=(n%6)*15.84+"rem";a.style.top=(9.9+Math.floor(n/6)*19.2)+"rem";
+    a.innerHTML='<img src="'+e.img+'" alt=""><div class="n">'+e.name+'</div><div class="a" style="color:'+ARCH[e.arch].c+'">'+e.arch+
+      '</div><div class="s">rot '+e.m.spin.toFixed(2)+" · afst "+e.m.travel.toFixed(2)+"<br>sym "+e.m.sym+" · stab "+e.m.stab.toFixed(2)+"<br>"+e.id+"</div>";
+    a.onclick=reload(e);
+    box.appendChild(a);
+  }
+}
+function reload(e){
+  return function(){
+    if(e.seed!=null)rescan(e.seed);
+    else{sim.setMat(e.mat);rescan(null,true);}
+    showTab("saf");
+    toast("herladen: <b>"+e.name+"</b>");
+  };
+}
+
+/* ============================================================
+   6. CONTRACTEN
+   ============================================================ */
+var contractsDone=+store.get("vivarium.ctr",0)||0,contract=null;
+function is(arch){return function(m){return classify(m)===arch;};}
+var CONTRACTS=[
+  {t:"Vind een Rotor",d:"Een lichaam met eigen impulsmoment — het draait om zichzelf.",p:"4,2%",ok:is("Rotor")},
+  {t:"Vind een Zwemmer",d:"Een samenhangend lichaam dat een vaste koers aanhoudt.",p:"6,0%",ok:is("Zwemmer")},
+  {t:"Vind een Membraan",d:"Soorten die zich scheiden in vliezen en schillen.",p:"4,7%",ok:is("Membraan")},
+  {t:"Vind een Kristal",d:"Weefsel dat vrijwel tot stilstand is gekomen.",p:"8,1%",ok:is("Kristal")},
+  {t:"Vind een Ketting",d:"Langgerekte strengen in plaats van bollen.",p:"2,7%",ok:is("Ketting")},
+  {t:"Vijfvoudige symmetrie",d:"Een lichaam waarvan de sterkste symmetrie vijf of meer armen telt.",
+   p:"2,7%",ok:function(m){return m.symOrder>=5;}},
+  {t:"Volhardend van vorm",d:"Een organisme dat nauwelijks van vorm verandert (stabiel > 0,75).",
+   p:"4,8%",ok:function(m){return m.stability>0.75;}},
+  {t:"Eenzame kolos",d:"Eén lichaam dat meer dan 70% van alle materie bevat.",
+   p:"6,1%",ok:function(m){return m.biggest>0.70;}},
+  {t:"Wemelende veelheid",d:"Minstens twintig afzonderlijke lichamen tegelijk.",
+   p:"7,9%",ok:function(m){return m.bodies>=20;}},
+  {t:"Drie of minder",d:"Alle materie verzameld in hoogstens drie lichamen.",
+   p:"2,5%",ok:function(m){return m.bodies<=3;}}
+];
+function newContract(){
+  contract=CONTRACTS[(Math.random()*CONTRACTS.length)|0];
+  say("ctrT","contract: "+contract.t);
+  say("ctrD",contract.d.replace(">","&gt;")+" Komt voor bij "+contract.p+" van alle seeds.");
+  say("ctrP","status: nog niet voldaan");$("ctrP").style.color="";
+}
+function checkContract(onCapture){
+  if(!contract||!S.m)return;
+  var ok=contract.ok(S.m),t=contract.t;
+  say("ctrP",ok?"status: VOLDAAN — vang het specimen":"status: nog niet voldaan");
+  $("ctrP").style.color=ok?"#39e0c8":"";
+  if(ok&&onCapture){
+    contractsDone++;store.set("vivarium.ctr",contractsDone);
+    refreshRank();newContract();
+    return t;
+  }
+}
+/* ============================================================
+   6b. KWEEKLAB — gerichte selectie naar een meetbaar kweekdoel
+   ============================================================ */
+var LAB={KIDS:6,GENS:8,WARM:420,SPAN:180,EVERY:30,TIME:7};   // TIME: hoeveel milliseconden de zes bakken samen per tik mogen kosten
+var MUT_RATE=0.25;   // kans dat een afzonderlijk gen muteert
+var RADS=[0.04,0.08,0.13,0.18,0.25,0.35,0.45],rad=3;   // de straling, van zacht naar wild
+
+// fit() is de geschiktheid van 0 tot 1 waarop de nakomelingen worden gerangschikt, en weegt élke voorwaarde mee. ok() is
+// de werkelijke winstvoorwaarde; die kan strenger zijn, want een archetype wordt pas toegekend als geen eerder kenmerk
+// voorrang opeist.
+function cap(v,t){return Math.min(1,Math.max(0,v/t));}
+var GOALS=[
+  {t:"Kweek een Rotor",d:"Een lichaam dat om zichzelf draait.",p:"4,2%",
+   k:"spin",mk:"rotatie",tgt:0.26,fmt:two,
+   fit:function(m){return cap(m.spin,0.26);},ok:is("Rotor")},
+  {t:"Kweek een Bloem",d:"Radiaal symmetrisch, met duidelijke armen, en samengebald in weinig lichamen. In het wild het zeldzaamst.",
+   p:"1,0%",k:"symStr",mk:"symmetrie",tgt:0.58,fmt:two,
+   fit:function(m){return cap(m.symStr,0.58)*cap(12/Math.max(1,m.bodies),1);},ok:is("Bloem")},
+  {t:"Kweek een Ketting",d:"Langgerekte strengen in plaats van bollen.",p:"2,7%",
+   k:"elong",mk:"rek",tgt:2.45,fmt:two,
+   fit:function(m){return cap(m.elong,2.45);},ok:is("Ketting")},
+  {t:"Kweek een Membraan",d:"De zes soorten scheiden zich in vliezen en schillen.",p:"4,7%",
+   k:"seg",mk:"scheiding",tgt:0.25,fmt:two,
+   fit:function(m){return cap(m.seg,0.25);},ok:is("Membraan")},
+  {t:"Kweek een Zwemmer",d:"Een samenhangend lichaam dat een vaste koers aanhoudt.",p:"6,0%",
+   k:"travel",mk:"afstand",tgt:3.5,fmt:function(v){return v.toFixed(1);},
+   fit:function(m){return cap(m.travel,3.5)*cap(m.straight,0.75);},ok:is("Zwemmer")},
+  {t:"Vijfvoudige symmetrie",d:"De sterkste symmetrie telt vijf armen of meer.",p:"2,7%",
+   k:"symOrder",mk:"armen",tgt:5,fmt:function(v){return v.toFixed(0);},
+   fit:function(m){return cap(m.symOrder,5);},ok:function(m){return m.symOrder>=5;}},
+  {t:"Eenzame kolos",d:"Eén lichaam met meer dan 70% van alle materie.",p:"6,1%",
+   k:"biggest",mk:"kern",tgt:0.70,fmt:function(v){return (v*100).toFixed(0)+"%";},
+   fit:function(m){return cap(m.biggest,0.70);},ok:function(m){return m.biggest>0.70;}},
+  {t:"Wemelende veelheid",d:"Twintig of meer afzonderlijke lichamen tegelijk.",p:"7,9%",
+   k:"bodies",mk:"lichamen",tgt:20,fmt:function(v){return v.toFixed(1);},
+   fit:function(m){return cap(m.bodies,20);},ok:function(m){return m.bodies>=20;}},
+  {t:"Onwrikbaar van vorm",d:"Een organisme dat vrijwel niet meer van vorm verandert.",p:"2,0%",
+   k:"stability",mk:"stabiliteit",tgt:0.80,fmt:two,
+   fit:function(m){return cap(m.stability,0.80);},ok:function(m){return m.stability>0.80;}}
+];
+
+var lab={on:false,gen:1,best:null,bestVal:null,goal:null,parent:null,kids:[],done:false,turn:0};
+
+// Een meting in uitvoering: warmdraaien, meetvenster, klaar.
+function labUnit(s){return {s:s,phase:"warm",f:0,snaps:[],m:null,arch:null,val:null,fit:null,shown:false,card:null};}
+function labAdvance(u,steps){
+  for(var i=0;i<steps&&u.phase!=="done";i++){
+    if(u.phase==="warm"){
+      u.s.step();
+      if(++u.f>=LAB.WARM){u.phase="measure";u.f=0;u.snaps=[];u.s.track();}
+    }else{
+      if(u.f%LAB.EVERY===0){
+        u.snaps.push(snapshot(u.s));
+        if(u.f>=LAB.SPAN){
+          u.m=aggregate(u.snaps,u.s);
+          u.arch=classify(u.m);
+          u.val=u.m[lab.goal.k];
+          u.fit=lab.goal.fit(u.m);
+          u.phase="done";
+          break;
+        }
+      }
+      u.s.step();u.f++;
+    }
+  }
+}
+function labProg(u){return u.phase==="done"?1:u.phase==="warm"?u.f/LAB.WARM*0.7:0.7+u.f/LAB.SPAN*0.3;}
+
+function labNew(){
+  lab.goal=GOALS[(Math.random()*GOALS.length)|0];
+  lab.gen=1;lab.best=null;lab.bestVal=null;lab.done=false;
+  lab.parent=new Float32Array(KSPEC*KSPEC);
+  var r=mulberry32(rand32()),i;
+  for(i=0;i<lab.parent.length;i++)lab.parent[i]=r()*2-1;
+  $("labMsg").className="in";say("labMsg","");
+  say("lGens",""+LAB.GENS);
+  say("gT",lab.goal.t);
+  say("gD",lab.goal.d+" Slechts "+lab.goal.p+" van alle seeds haalt dit vanzelf.");
+  labSpawn();
+}
+
+function labSpawn(){
+  var amt=RADS[rad],i,j,s,v;
+  lab.kids=[];
+  for(i=0;i<LAB.KIDS;i++){
+    s=new Sim();
+    s.setMat(lab.parent);
+    // Kind 0 is de ouder zelf: zo kan het beste resultaat nooit achteruit gaan. De rest muteert
+    // schaars, want alle 36 genen tegelijk verschuiven is vrijwel altijd een stap achteruit.
+    if(i>0)for(j=0;j<s.mat.length;j++){
+      if(Math.random()>MUT_RATE)continue;
+      v=s.mat[j]+(Math.random()*2-1)*amt;
+      s.mat[j]=v<-1?-1:v>1?1:v;
+    }
+    s.populate();
+    lab.kids.push(labUnit(s));
+  }
+  buildKidCards();
+  labPaint();
+}
+
+function buildKidCards(){
+  var box=$("kids"),i,d;box.innerHTML="";wipe=true;
+  for(i=0;i<lab.kids.length;i++){
+    d=document.createElement("div");
+    d.className="kid wait";d.style.left=(i%3)*KIDX+"rem";d.style.top=(KIDTOP+(i>2?KIDY:0))+"rem";
+    d.innerHTML='<div class="tag">'+(i?"nakomeling "+i:"ouder")+'</div><div class="cap"><div class="bar y"><s id="p'+i+'"></s></div>'+
+      '<span class="ar" id="a'+i+'"></span><b id="k'+i+'"></b></div>';
+    d.onclick=chooser(i);
+    box.appendChild(d);lab.kids[i].card=d;
+    said["p"+i]=said["a"+i]=said["k"+i]=null;long_("p"+i,0);say("a"+i,"meten…");say("k"+i,"–");
+  }
+}
+function chooser(i){return function(){labChoose(i);};}
+
+function labPaint(){
+  say("lGen",""+lab.gen);
+  say("lBest",lab.best==null?"–":(lab.best*100).toFixed(0)+"%");
+  long_("gBar",lab.best||0);
+  say("gN",lab.goal.mk+" · richtwaarde "+lab.goal.fmt(lab.goal.tgt)+"<br>"+
+    (lab.bestVal==null?"nog niets gemeten":"beste tot nu "+lab.goal.fmt(lab.bestVal)));
+}
+
+function labTick(){
+  // Warmdraaien is goedkoop en mag dubbel zo snel; tijdens het meetvenster kost elke momentopname een clusteranalyse, dus
+  // daar één stap per tik. Zes bakken zijn veel voor een televisie: is de tijd voor deze tik op, dan is in de volgende
+  // tik de volgende bak aan de beurt. De uitslag komt pas als ze alle zes klaar zijn, dus daar verandert niets aan.
+  var busy=0,best=null,bi=-1,winner=-1,t=now(),n=lab.kids.length,i,u,c;
+  for(i=0;i<n;i++)if(lab.kids[i].phase!=="done")busy++;
+  for(i=0;i<n&&now()-t<LAB.TIME;i++){
+    u=lab.kids[lab.turn];lab.turn=(lab.turn+1)%n;
+    if(u.phase!=="done"){labAdvance(u,u.phase==="warm"?2:1);if(u.phase==="done")busy--;}
+    else if(!busy&&!lab.done)u.s.step();    // klaar: laat ze leven
+  }
+  for(i=0;i<lab.kids.length;i++){
+    u=lab.kids[i];long_("p"+i,labProg(u));
+    if(busy)continue;
+    if(!u.shown){
+      u.shown=true;say("k"+i,lab.goal.fmt(u.val));
+      say("a"+i,u.arch);$("a"+i).style.color=ARCH[u.arch].c;
+      if(lab.goal.ok(u.m)){u.hit=true;winner=i;}
+    }
+    if(best==null||u.fit>best){best=u.fit;bi=i;}
+  }
+  for(i=0;i<lab.kids.length;i++){
+    u=lab.kids[i];c="kid"+(u.shown?"":" wait")+(i===bi?" best":"")+(u.hit?" hit":"");
+    if(u.card.className!==c)u.card.className=c;
+  }
+  if(best!=null&&(lab.best==null||best>lab.best)){lab.best=best;lab.bestVal=lab.kids[bi].val;labPaint();}
+  if(winner>=0&&!lab.done)labWin(winner);
+}
+
+function labWin(i){
+  lab.done=true;
+  lab.parent=new Float32Array(lab.kids[i].s.mat);
+  contractsDone++;store.set("vivarium.ctr",contractsDone);refreshRank();
+  $("labMsg").className="in win";
+  say("labMsg","Doel bereikt in generatie "+lab.gen+": <b>"+lab.kids[i].arch+"</b> met "+lab.goal.fmt(lab.kids[i].val)+
+    ". Dat genoom staat nu als ouder klaar &mdash; neem het mee naar de safari om het te classificeren en te vangen.");
+}
+
+function labChoose(i){
+  var u=lab.kids[i];
+  if(!u||!u.shown||lab.done)return;
+  lab.parent=new Float32Array(u.s.mat);
+  if(lab.gen>=LAB.GENS){
+    lab.done=true;
+    $("labMsg").className="in lose";
+    say("labMsg","Generaties op. Beste waarde: "+lab.goal.fmt(lab.bestVal)+" tegen een drempel van "+lab.goal.fmt(lab.goal.tgt)+
+      ". Je kunt de laatste ouder alsnog meenemen naar de safari.");
+    return;
+  }
+  lab.gen++;
+  labSpawn();
+}
+
+/* ============================================================
+   7. KNOPPEN
+   ============================================================ */
+var toastT=0,tab="saf",helping=false;
+function toast(html,ms){
+  $("toastT").innerHTML=html;$("toast").style.visibility="visible";
+  clearTimeout(toastT);toastT=setTimeout(function(){$("toast").style.visibility="hidden";},ms||2600);
+}
+function showTab(which){
+  var t={saf:"tSaf",lab:"tLab",dex:"tDex"},k;
+  for(k in t)$(t[k]).className=k===which?"tab on":"tab";
+  if(tab!==which)wipe=fresh=true;
+  tab=which;lab.on=which==="lab";help(false);
+  $("scan").style.display=lab.on?"none":"";
+  $("lab").style.display=$("kids").style.display=lab.on?"block":"none";
+  $("dex").style.display=which==="dex"?"block":"none";
+  $("tank").style.cursor=lab.on?"default":"";
+  if(which==="dex"){page=0;renderDex();}
+  if(lab.on&&!lab.goal)labNew();
+}
+function help(on){helping=on;fresh=true;$("help").style.display=on?"block":"none";}
+function click(id,f){$(id).onclick=f;}
+click("tSaf",function(){showTab("saf");});
+click("tLab",function(){showTab("lab");});
+click("tDex",function(){showTab("dex");});
+click("bHelp",function(){help(!helping);});
+click("helpClose",function(){help(false);});
+click("lNew",labNew);
+click("lLess",function(){radiate(-1);});
+click("lMore",function(){radiate(1);});
+function radiate(d){
+  rad=clamp(rad+d,0,RADS.length-1);say("lRadV",RADS[rad].toFixed(2));
+  $("lLess").disabled=rad<1;$("lMore").disabled=rad>RADS.length-2;
+}
+click("lTake",function(){
+  if(!lab.parent)return;
+  sim.setMat(lab.parent);
+  rescan(null,true);
+  showTab("saf");
+  toast("gekweekt genoom geladen in de safari");
+});
+click("bScan",function(){rescan(rand32());});
+click("bMut",function(){sim.mutate(0.22);rescan(null,true);toast("genoom gemuteerd");});
+click("bCatch",capture);
+click("bLoad",function(){
+  var s=$("seedIn").value.replace(/\s/g,""),v=parseInt(s,36);
+  $("seedIn").blur();
+  if(/^gemuteerd$/i.test(s))return;                  // het eigen opschrift van de bak, geen code
+  if(!isNaN(v))rescan(v>>>0);else toast("ongeldige code");
+});
+$("seedIn").onclick=function(){this.select();};   // de hele code, zodat typen hem vervangt
+$("seedIn").onkeydown=function(e){if(e.keyCode===13||e.keyCode===65376)$("bLoad").onclick();};   // Enter, of Klaar op het toetsenbord van de televisie
+click("bPrev",function(){page--;renderDex();});
+click("bNext",function(){page++;renderDex();});
+click("bWipe",function(){   // in twee stappen, zonder venster van de browser
+  if(!wiping){
+    wiping=1;this.innerHTML="echt alles wissen?";
+    setTimeout(function(){if(wiping){wiping=0;$("bWipe").innerHTML="wis alles";}},5000);
+  }else{dex=[];saveDex();renderDex();}
+});
+
+/* ---- roeren: ook wie alleen kort op OK kan drukken, ziet de zwerm opschrikken ---- */
+function toWorld(e){
+  var r=$("tank").getBoundingClientRect();
+  stir.x=(e.clientX-r.left)/r.width*WORLD_W;stir.y=(e.clientY-r.top)/r.height*WORLD_H;
+}
+$("tank").onmousedown=function(e){toWorld(e);stir.held=true;stir.left=24;stir.r=sim.rMax*1.6;stir.s=sim.rMax*0.9;};
+$("tank").onmousemove=function(e){if(stir.held)toWorld(e);};
+document.addEventListener("mouseup",function(){stir.held=false;},false);
+
+/* ---- volledig scherm, en het scherm aanhouden ---- */
+function isFull(){var d=document;return !!(d.fullscreenElement||d.webkitFullscreenElement||d.webkitCurrentFullScreenElement);}
+function canFull(){var e=document.documentElement;
+  return e.requestFullscreen||e.webkitRequestFullscreen||e.webkitRequestFullScreen||e.mozRequestFullScreen||null;}
+function fullButton(){$("bFull").style.display=canFull()&&!isFull()?"":"none";$("rank").style.right=canFull()&&!isFull()?"":"5.6rem";}
+click("bFull",function(){
+  var p;try{p=canFull().call(document.documentElement);if(p&&p["catch"])p["catch"](function(){});}catch(e){}
+});
+function stayOn(){try{if(navigator.wakeLock)navigator.wakeLock.request("screen")["catch"](function(){});}catch(e){}}
+// Sommige toestellen melden één druk op OK als toets én als klik: wat binnen een derde seconde nog eens komt, telt niet.
+var pressed=0;
+document.addEventListener("click",function(e){
+  var t=now();if(t-pressed<330){e.stopPropagation();e.preventDefault();return;}
+  pressed=t;stayOn();
+},true);
+
+/* ============================================================
+   8. SCHERPTE: zoveel beeldpunten als het toestel vloeiend tekent
+   ------------------------------------------------------------
+   Aan het begin achter zwart uitgeprobeerd, vanuit het midden omhoog of omlaag. Wordt het tekenen later te zwaar, dan
+   gaat het een stap grover. Na een minuut zonder moeite probeert het een stap fijner, en als dat te zwaar blijkt, na tien
+   minuten weer. Een stap grover die niet helpt wordt teruggenomen: dan ligt het niet aan het tekenen. Een toestel waarvoor
+   zelfs het grofste te zwaar is laat om en om een beeld weg: rustig 30 per seconde oogt beter dan 40 met gaten.
+   ============================================================ */
+var LV=[1,0.8,0.667,0.5,0.375],lv=2,half=false,phase=0,frames=0,sum=0,took=[],good=-1,start=0;
+var slow=0,was=0,noDown=0,noUp=60,sinceUp=1e9;
+function level(l){lv=l;resize();frames=-4;sum=0;took=[];}
+function smooth(){   // 50 of 60 beelden per seconde, en minder dan één op de acht overgeslagen
+  var n=took.length,mid=took.sort(function(a,b){return a-b;})[n>>1],late=0,i;
+  for(i=0;i<n;i++)if(took[i]>1.5*mid)late++;
+  took=[];return mid<21.5&&late*8<n;
+}
+function tryOut(ft){
+  if(++frames<=0)return;
+  sum+=Math.min(ft,100);took.push(ft);if(phase?frames<24&&(sum<700||frames<5):frames<36&&sum<3000)return;
+  var avg=sum/frames,ok=smooth();frames=sum=0;
+  if(phase===0){phase=1;return;}   // de eerste tellen niet mee: opstarten kost tijd
+  if(ok){good=lv;if(lv>0&&!start){level(lv-1);return;}}
+  else if(good>=0)level(good);
+  else if(lv<4){start=start||avg;level(lv+1);return;}
+  else if(avg>0.9*start)level(2);           // niet het tekenen, maar een browser die nooit sneller gaat
+  else half=avg>21.5&&avg<30;
+  phase=2;
+}
+function keepUp(ft,dt){
+  noDown-=dt;noUp-=dt;sinceUp+=dt;if(ft>500||++frames<=0)return;
+  sum+=ft;took.push(ft);if(sum<2000)return;
+  var avg=sum/frames,ok=smooth();frames=sum=0;
+  if(was){if(avg>0.93*was){level(lv-1);noDown=3600;}was=0;return;}
+  slow=(half?avg>40:!ok)?slow+1:0;
+  if(slow>1&&noDown<=0&&(lv<4||!half&&avg>21.5&&avg<30)){
+    slow=0;noUp=sinceUp<15?600:60;
+    if(lv<4){was=avg;level(lv+1);}else half=true;
+  }else if(!slow&&noUp<=0&&(half||lv>0)){
+    sinceUp=0;noUp=60;
+    if(half)half=false;else level(lv-1);
+  }
+}
+
+/* ============================================================
+   9. HOOFDLUS: 60 tikken per seconde, hoe snel het scherm ook is
+   ============================================================ */
+var last=0,odd=false,light=0,lostT=0,infoT=0,every=20,broken=false;
+var acc=0,gap=16,prev=0,twos=0,stepMs=0,drawMs=0,per=1;
+// Hoeveel tikken zijn er aan de beurt? Een traag toestel haalt hooguit één tik in, en alleen als twee tikken en het
+// tekenen ruim passen in de tijd tussen twee beelden. Af en toe probeert het er een zonder.
+function due(ft){
+  if(prev<2)gap+=(ft-gap)*0.1;
+  acc+=ft*0.06;var s=Math.floor(acc+0.3);
+  if(s>1)s=(half||2*stepMs+drawMs<0.7*gap)&&++twos%100?2:1;
+  acc-=s;if(acc>2||acc<-0.5)acc=0;
+  return prev=s;
+}
+function frame(t){
+  if(broken)return;
+  raf(frame);
+  try{picture(typeof t==="number"?t:now());}catch(e){trouble(e);}
+}
+function picture(t){
+  if(half&&phase===2&&(odd=!odd))return;
+  var all=t-last,ft=clamp(all,0,100),i,s,c0,c1,seen=!helping&&tab!=="dex",ok=gl&&!gl.isContextLost();last=t;
+  s=due(ft);c0=now();for(i=0;i<s;i++)if(lab.on)labTick();else scanTick();c1=now();   // de safaribak staat toch achter het lab
+  if(!ok)lost(all/1000);else lostT=0;
+  if(ok&&seen){   // achter het bestiarium of de uitleg is er niets te tekenen
+    if(phase<2)tryOut(all);else{keepUp(all,ft/1000);light=Math.min(1,light+ft/1500);}
+    if(s||light<1||fresh||wipe){fresh=false;draw(s,light*light*(3-2*light));}
+  }
+  if(s){stepMs+=((c1-c0)/s-stepMs)*0.1;drawMs+=(now()-c1-drawMs)*0.1;}
+  if(all>0&&all<1000){every+=(all-every)*0.03;per+=(s-per)*0.03;}
+  if((infoT-=ft/1000)<0){infoT=0.5;info();}
+}
+function info(){
+  var ua=navigator.userAgent,b=/Chrome\/(\d+)/.exec(ua)||/Version\/([\d.]+)/.exec(ua);
+  say("hud",[Math.round(1000/every)+" beelden en "+Math.round(1000*per/every)+" tikken per seconde",pw+" x "+ph+(half?" half":""),
+    (stepMs+drawMs).toFixed(1)+" ms",(b?"Chrome "+b[1]:"")+gpu].join(" &nbsp;·&nbsp; "));
+}
+function trouble(e){   // op een televisie kan niemand onder de motorkap kijken, dus staat er wat er mis is
+  broken=true;$("sorry").innerHTML="Vivarium kan hier niet draaien: "+(e&&e.message||e)+"<br>"+navigator.userAgent;
+}
+// Een toestel kan de grafische chip op elk moment afpakken, of een tijd niet geven. Dan begint het tekenen opnieuw: als
+// de chip terugkomt, of anders op een nieuw doek, elke tien seconden geprobeerd zolang het duurt. Het spel gaat door.
+function startDrawing(){
+  cv.addEventListener("webglcontextlost",function(e){e.preventDefault();cv.style.visibility="hidden";},false);   // anders staat er een wit vlak
+  cv.addEventListener("webglcontextrestored",startAgain,false);
+  startAgain();
+}
+function startAgain(){
+  try{makeGL();}
+  catch(e){
+    if(gl&&!gl.isContextLost()){trouble(e);return;}
+    gl=null;cv.style.visibility="hidden";$("sorry").innerHTML="Geen grafische chip om mee te tekenen (WebGL). Nieuwe poging volgt.<br>"+navigator.userAgent;
+  }
+}
+function lost(sec){
+  if((lostT+=sec)<4)return;
+  lostT=-6;
+  var c=cv.cloneNode(false);cv.parentNode.replaceChild(c,cv);cv=c;startDrawing();
+}
+function raf(f){(window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(g){setTimeout(function(){g(now());},16);}).call(window,f);}
+
+/* ---- start ---- */
+try{
+  resize();fullButton();
+  rescan(rand32());
+  newContract();
+  refreshRank();
+  window.addEventListener("resize",resize,false);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)stayOn();},false);
+  document.addEventListener("fullscreenchange",fullButton,false);
+  document.addEventListener("webkitfullscreenchange",fullButton,false);
+  startDrawing();stayOn();raf(frame);
+}catch(e){trouble(e);}
+</script>
+</body>
+</html>

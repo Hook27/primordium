@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Primordium II TV · particle life</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Cdefs%3E%3CradialGradient%20id='g'%3E%3Cstop%20offset='0'%20stop-color='%236ea8ff'%20stop-opacity='.45'/%3E%3Cstop%20offset='1'%20stop-color='%236ea8ff'%20stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%2305060a'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='14'%20fill='url(%23g)'/%3E%3Ccircle%20cx='16.00'%20cy='6.70'%20r='2.7'%20fill='%236ea8ff'/%3E%3Ccircle%20cx='22.58'%20cy='9.42'%20r='2.7'%20fill='%236ea8ff'/%3E%3Ccircle%20cx='25.30'%20cy='16.00'%20r='2.7'%20fill='%236ea8ff'/%3E%3Ccircle%20cx='22.58'%20cy='22.58'%20r='2.7'%20fill='%236ea8ff'/%3E%3Ccircle%20cx='16.00'%20cy='25.30'%20r='2.7'%20fill='%236ea8ff'/%3E%3Ccircle%20cx='9.42'%20cy='22.58'%20r='2.7'%20fill='%236ea8ff'/%3E%3Ccircle%20cx='6.70'%20cy='16.00'%20r='2.7'%20fill='%236ea8ff'/%3E%3Ccircle%20cx='9.42'%20cy='9.42'%20r='2.7'%20fill='%236ea8ff'/%3E%3Ccircle%20cx='16.0'%20cy='13.6'%20r='2.3'%20fill='%23afcfff'/%3E%3Ccircle%20cx='13.9'%20cy='17.4'%20r='2.3'%20fill='%23afcfff'/%3E%3Ccircle%20cx='18.1'%20cy='17.4'%20r='2.3'%20fill='%23afcfff'/%3E%3C/svg%3E">
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#000;color:#dfe6f0;
+    font-family:Menlo,Consolas,"DejaVu Sans Mono",monospace}
+  #c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
+  #t{position:fixed;left:4%;bottom:6%;font-size:26px;line-height:1.5;text-shadow:0 0 8px #000,0 0 2px #000;
+    pointer-events:none;transition:opacity 1s;-webkit-transition:opacity 1s}
+  #t h1{margin:0;font-size:32px;font-weight:400;letter-spacing:.3em;color:#6ea8ff}
+  #t p{margin:0}
+  #i{font-size:18px;color:#9fb0c0}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Tens of thousands of glowing particles gather into storms, membranes and living tissue"></canvas>
+<div id="t"><h1>PRIMORDIUM II</h1><p id="h"></p><p id="i"></p></div>
+<script>
+"use strict";
+// Primordium II for the browser of a television. That browser is as old as the set: one from 2017 has Chrome 47 inside.
+// Hence the old-fashioned JavaScript, and plain WebGL 1 without anything a set might lack. primordium2.html keeps its
+// particles on the graphics chip, with numbers the chip of a television does not know, so here the processor moves them:
+// 30000 instead of 120000, at half the speed and each about twice as large, so that they can be seen from a couch. There is
+// no panel, for a remote control only has OK: every two and a half minutes the swarm gets other rules and other colours. The
+// law of force, the seeds, the presets and the looks are those of primordium2.html.
+var K=5,C={n:30000},HEAD=8,BYTES=HEAD*4+C.n*4;                 // species; particles; a state: eight numbers, and then the place of every particle
+function rand32(){return (Math.random()*4294967296)>>>0;}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function now(){return window.performance&&performance.now?performance.now():Date.now();}
+function el(id){return document.getElementById(id);}
+
+// ---- rules and colours: those of primordium2.html, where a seed gives the same rules ----
+var mat=[],seed=0,name="",turn=0,set=-1,pal=-1,cols=new Float32Array(3*K),aim=new Float32Array(3*K);
+var sets=[   // the presets: what a species makes of itself, of the next colour, of the one before and of the rest
+  ["cells",1,-0.35,-0.35,-0.35],
+  ["chase",-0.15,1,-0.25,-0.25],
+  ["snakes",0.55,0.45,-0.45,-0.1]
+];
+var pals=[
+  function(h){return [h*360,95,60];},              // spectrum
+  function(h){return [h*72,100,50+h*16];},         // fire
+  function(h){return [170+h*130,90,62];},          // ice
+  function(h){return [h*330,82,73];},              // candy
+  function(h){return [155+h*45,22,38+h*48];}       // mono
+];
+function colours(p,to){
+  for(var i=0;i<K;i++){
+    var c=pals[p](i/K),s=c[1]/100,l=c[2]/100,a=s*Math.min(l,1-l);
+    for(var j=0;j<3;j++){var k=([0,8,4][j]+c[0]/30)%12;to[i*3+j]=l-a*clamp(Math.min(k-3,9-k),-1,1);}
+  }
+}
+function genSeed(s){
+  var a=(seed=s>>>0)||1,i,t;
+  for(i=0;i<K*K;i++){a=a+0x6D2B79F5|0;t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;mat[i]=((t^t>>>14)>>>0)/4294967296*2-1;}
+}
+function other(was,n){return was<0?Math.floor(Math.random()*n):(was+1+Math.floor(Math.random()*(n-1)))%n;}   // never the same twice in a row
+function another(){   // by turns rules from a seed and one of the presets
+  var i,j,p;
+  if(turn++%2){
+    p=sets[set=other(set,sets.length)];name=p[0];
+    for(i=0;i<K;i++)for(j=0;j<K;j++)mat[i*K+j]=i===j?p[1]:j===(i+1)%K?p[2]:i===(j+1)%K?p[3]:p[4];
+  }else{genSeed(rand32());name="seed "+seed.toString(36)+"-"+K;}
+  pal=pal<0?0:other(pal,5);colours(pal,aim);worldT=150;send(rules());
+}
+function rules(){return {mat:mat,ratio:Math.max(1,window.innerWidth)/Math.max(1,window.innerHeight)};}
+
+// ---- the swarm, in a thread of its own ----
+// Tens of thousands of particles cannot look at each other, so they look at what all of them together leave on a field:
+// how dense every species is everywhere, blurred a little for what is too close and much for what is near. Every species
+// is pulled and pushed along the slopes of its own mix of those. It is the step of primordium2.html, where the graphics
+// chip does this with 120000 particles. Here a Fourier transform does all the blurring at once, two species at a time, on
+// a field that is a little coarser, and makes up for that.
+// Every buffer that comes in goes back with the next state in it: where every particle is.
+function world(port,C){
+  var n=C.n,K=5,LONG=1080,RN=0.09,FORCE=14,FHL=0.05,DT=0.02,CORE=0.85,VMAX=2600;   // the sliders of primordium2.html as they start
+  var X=new Float32Array(n),Y=new Float32Array(n),U=new Float32Array(n),V=new Float32Array(n),mat=null,stepN=0,age=0,uneven=9,rng=(Math.random()*4294967296)|0;
+  var w=0,h=0,N=0,ratio=1,unit=1,raw=null,re=null,im=null,mr=null,mi=null,nr=null,ni=null,br=null,bi=null,tr=null,ti=null,near=null,far=null,sum=null,slope=null,alongX=null,alongY=null;
+  function clock(){return typeof performance!=="undefined"&&performance.now?performance.now():Date.now();}
+  function turns(n){var c=new Float32Array(n),s=new Float32Array(n),r=[],m=n,i;   // cosines and sines, and in which steps the length is split
+    for(i=0;i<n;i++){c[i]=Math.cos(2*Math.PI*i/n);s[i]=Math.sin(2*Math.PI*i/n);}
+    while(m%3===0){r.push(3);m/=3;}while(m%4===0){r.push(4);m/=4;}if(m===2)r.push(2);
+    return {n:n,c:c,s:s,r:r};}
+  // Many transforms at once, side by side: element k of transform v is at v+count*k. The result is in the arrays
+  // that go in. Swap the real and the imaginary ones to go the other way.
+  function transform(T,count,xr,xi){
+    var n=T.n,s=count,zr=tr,zi=ti,w,k,c=T.c,sn=T.s,N=T.n,r,m,p,q,e,f,o0,o1,o2,o3,y0,y1,y2,y3,c1,s1,c2,s2,c3,s3,a,b,d,g,ur,ui,vr,vi,wr,wi,x0,x1,x2,x3,j;
+    for(k=0;k<T.r.length;k++){
+      r=T.r[k];m=n/r;f=N/n;
+      for(p=0;p<m;p++){
+        o0=s*p;o1=o0+s*m;o2=o1+s*m;o3=o2+s*m;y0=s*r*p;y1=y0+s;y2=y1+s;y3=y2+s;
+        c1=c[p*f];s1=sn[p*f];
+        if(r===4){
+          c2=c[2*p*f];s2=sn[2*p*f];c3=c[3*p*f];s3=sn[3*p*f];
+          for(q=0;q<s;q++){
+            a=xr[o0+q];b=xr[o2+q];ur=a+b;vr=a-b;a=xi[o0+q];b=xi[o2+q];ui=a+b;vi=a-b;
+            a=xr[o1+q];b=xr[o3+q];wr=a+b;d=a-b;a=xi[o1+q];b=xi[o3+q];wi=a+b;g=a-b;
+            zr[y0+q]=ur+wr;zi[y0+q]=ui+wi;
+            a=vr+g;b=vi-d;zr[y1+q]=a*c1+b*s1;zi[y1+q]=b*c1-a*s1;
+            a=ur-wr;b=ui-wi;zr[y2+q]=a*c2+b*s2;zi[y2+q]=b*c2-a*s2;
+            a=vr-g;b=vi+d;zr[y3+q]=a*c3+b*s3;zi[y3+q]=b*c3-a*s3;
+          }
+        }else if(r===2)for(q=0;q<s;q++){
+          a=xr[o0+q];b=xr[o1+q];zr[y0+q]=a+b;d=a-b;a=xi[o0+q];b=xi[o1+q];zi[y0+q]=a+b;g=a-b;
+          zr[y1+q]=d*c1+g*s1;zi[y1+q]=g*c1-d*s1;
+        }else{
+          c2=c[2*p*f];s2=sn[2*p*f];
+          for(q=0;q<s;q++){
+            a=xr[o1+q];b=xr[o2+q];ur=a+b;d=(a-b)*0.8660254037844386;a=xi[o1+q];b=xi[o2+q];ui=a+b;g=(a-b)*0.8660254037844386;
+            a=xr[o0+q];b=xi[o0+q];zr[y0+q]=a+ur;zi[y0+q]=b+ui;vr=a-ur*0.5;vi=b-ui*0.5;
+            a=vr+g;b=vi-d;zr[y1+q]=a*c1+b*s1;zi[y1+q]=b*c1-a*s1;
+            a=vr-g;b=vi+d;zr[y2+q]=a*c2+b*s2;zi[y2+q]=b*c2-a*s2;
+          }
+        }
+      }
+      w=xr;xr=zr;zr=w;w=xi;xi=zi;zi=w;n=m;s*=r;
+    }
+    if(T.r.length%2){m=count*N;for(q=0;q<m;q++){zr[q]=xr[q];zi[q]=xi[q];}}   // an odd number of steps ends in the spare arrays
+  }
+  function size(q){   // the field for a window of this shape: square cells, as fine as in primordium2.html, and a length that splits well
+    var long=[36,48,54,64,72,96,108,128,144,162,192,216],i,b=1e9,nw=72,nh=72,ow=w,oh=h;
+    for(i=0;i<long.length;i++)if(Math.abs(long[i]/72-q)<b){b=Math.abs(long[i]/72-q);nw=long[i];}
+    ratio=q;if(nw===ow&&nh===oh)return;
+    w=nw;h=nh;N=w*h;raw=new Float32Array(N*K);re=new Float32Array(N);im=new Float32Array(N);mr=new Float32Array(N);mi=new Float32Array(N);nr=new Float32Array(N);ni=new Float32Array(N);br=new Float32Array(N);bi=new Float32Array(N);
+    tr=new Float32Array(N);ti=new Float32Array(N);near=new Float32Array(N);far=new Float32Array(N);sum=new Float32Array(N*2);slope=new Float32Array(N*2*K);
+    alongX=turns(w);alongY=turns(h);filters();
+    for(i=0;i<n;i++)if(ow){X[i]*=w/ow;Y[i]*=h/oh;U[i]*=w/ow;V[i]*=h/oh;}else{X[i]=rnd()*w;Y[i]=rnd()*h;}
+  }
+  function rnd(){rng=Math.imul(rng,1664525)+1013904223|0;return (rng>>>0)/4294967296;}
+  function filters(){   // what the blurs of primordium2.html do to every wave, and what its somewhat finer field would make of it
+    var x,y,a,b,i,ga,gb;unit=Math.min(1,ratio)*72/Math.round(7/RN);   // cells of this field per cell of that one
+    function gauss(sig){var g=[],s=0,i;for(i=0;i<5;i++){g.push(Math.exp(-i*i/(2*sig*sig)));s+=i?2*g[i]:g[i];}for(i=0;i<5;i++)g[i]/=s;return g;}
+    var fine=gauss(1.4),broad=gauss(2.4);
+    function soft(f){var s=fine[0],i;for(i=1;i<5;i++)s+=2*fine[i]*Math.cos(2*Math.PI*f*i*unit);return s;}
+    function wide(f){var s=broad[0],i,p,q;for(i=1;i<5;i++){p=Math.floor(i*1.8);q=i*1.8-p;s+=2*broad[i]*((1-q)*Math.cos(2*Math.PI*f*p*unit)+q*Math.cos(2*Math.PI*f*(p+1)*unit));}return s;}
+    function dot(f){var s=0,i;for(i=-50;i<=50;i++)s+=Math.exp(-1.25*i*i/2500)*Math.cos(2*Math.PI*f*i/50);return s;}   // the dot a particle leaves
+    function curve(f,n){return f?Math.pow(Math.sin(Math.PI*f)/(Math.PI*f),n):1;}                                        // the smooth reading between cells: over sixteen there, over nine here
+    function finer(f){return dot(f*unit)/dot(f)*curve(f*unit,4)/curve(f,3);}
+    function steep(f){return f&&Math.abs(f)<0.5?Math.sin(2*Math.PI*f*unit)/Math.sin(2*Math.PI*f)/unit:1;}               // a slope over one cell of that field
+    for(x=0;x<w;x++)for(y=0;y<h;y++){
+      a=(x<=w/2?x:x-w)/w;b=(y<=h/2?y:y-h)/h;i=x*h+y;ga=a*a;gb=b*b;
+      near[i]=soft(a)*soft(b)*finer(a)*finer(b)*(ga+gb?(ga*steep(a)+gb*steep(b))/(ga+gb):1)/N;far[i]=near[i]*wide(a)*wide(a)*wide(b)*wide(b);
+    }
+  }
+  function there(fr,fi){   // the transform of fr + i fi, into br and bi, row by row turned into column by column
+    var x,y,p,q;transform(alongY,w,fr,fi);
+    for(y=0,p=0;y<h;y++)for(x=0,q=y;x<w;x++,p++,q+=h){br[q]=fr[p];bi[q]=fi[p];}
+    transform(alongX,h,br,bi);
+  }
+  function back(){
+    var x,y,p,q;transform(alongX,h,bi,br);
+    for(y=0,p=0;y<h;y++)for(x=0,q=y;x<w;x++,p++,q+=h){re[p]=br[q];im[p]=bi[q];}
+    transform(alongY,w,im,re);
+  }
+  function deposit(){   // every particle leaves a soft dot on the field of its species
+    var s,i,q,x,y,a,b,c,d,o,e=N*K/n,x1,y1;for(i=0;i<raw.length;i++)raw[i]=0;
+    for(s=0;s<K;s++)for(i=s,o=s*N;i<n;i+=K){
+      a=X[i]-0.5;b=Y[i]-0.5;if(a<0)a+=w;if(b<0)b+=h;x=a|0;y=b|0;a-=x;b-=y;x1=x+1<w?x+1:0;y1=y+1<h?(y+1)*w:0;y*=w;
+      c=DOT[(a*1024+0.5)|0]*e;d=DOT[(1024.5-a*1024)|0]*e;q=DOT[(b*1024+0.5)|0];a=DOT[(1024.5-b*1024)|0];
+      raw[o+y+x]+=c*q;raw[o+y+x1]+=d*q;raw[o+y1+x]+=c*a;raw[o+y1+x1]+=d*a;
+    }
+  }
+  function mix(){   // what every species follows, two by two as real and imaginary numbers, and with the last one the sum of all
+    var i,a,b,c,d,e,m=mat,o1=N,o2=N*2,o3=N*3,o4=N*4;
+    for(i=0;i<N;i++){
+      a=raw[i];b=raw[o1+i];c=raw[o2+i];d=raw[o3+i];e=raw[o4+i];
+      mr[i]=m[0]*a+m[1]*b+m[2]*c+m[3]*d+m[4]*e;mi[i]=m[5]*a+m[6]*b+m[7]*c+m[8]*d+m[9]*e;
+      nr[i]=m[10]*a+m[11]*b+m[12]*c+m[13]*d+m[14]*e;ni[i]=m[15]*a+m[16]*b+m[17]*c+m[18]*d+m[19]*e;
+      re[i]=m[20]*a+m[21]*b+m[22]*c+m[23]*d+m[24]*e;im[i]=a+b+c+d+e;
+    }
+  }
+  function slopes(s,f){   // how steep the field f is, seen from its cells, for species s
+    var x,y,p=0,o=s*N*2,l,r,u,d;
+    for(y=0;y<h;y++){u=y?-w:N-w;d=y<h-1?w:w-N;
+      for(x=0;x<w;x++,p++){l=x?p-1:p+w-1;r=x<w-1?p+1:p-w+1;slope[o+p*2]=(f[r]-f[l])*unit;slope[o+p*2+1]=(f[p+d]-f[p+u])*unit;}}
+  }
+  function fields(){
+    var i,x,y,p,q,a,b,c,d;deposit();
+    mix();there(re,im);   // species 4 and the sum of all share a transform: take them apart
+    for(x=0;x<w;x++)for(y=0;y<h;y++){
+      p=x*h+y;q=(x?w-x:0)*h+(y?h-y:0);a=br[p];b=bi[p];c=br[q];d=bi[q];
+      sum[p*2]=(b+d)*0.5;sum[p*2+1]=(c-a)*0.5;tr[p]=(a+c)*0.5*far[p]-CORE*near[p]*sum[p*2];ti[p]=(b-d)*0.5*far[p]-CORE*near[p]*sum[p*2+1];
+    }
+    br.set(tr);bi.set(ti);back();slopes(4,re);
+    for(i=0;i<4;i+=2){
+      if(i)there(nr,ni);else there(mr,mi);
+      for(p=0;p<N;p++){a=CORE*near[p];br[p]=br[p]*far[p]-a*(sum[p*2]-sum[p*2+1]);bi[p]=bi[p]*far[p]-a*(sum[p*2]+sum[p*2+1]);}
+      back();slopes(i,re);slopes(i+1,im);
+    }
+  }
+  function lumps(){   // how unevenly the species lie, from 0 for a mere mist: by blocks of four by four cells
+    var s,x,y,i,j,o,q,a,b=0,bw=w>>2,bh=h>>2,e=0;
+    for(s=0;s<K;s++)for(y=0;y<bh;y++)for(x=0;x<bw;x++){
+      a=0;for(i=0;i<4;i++)for(o=s*N+(y*4+i)*w+x*4,j=0;j<4;j++)a+=raw[o+j];
+      e+=a;b+=a*a;
+    }
+    q=K*bw*bh;e/=q;return Math.sqrt(Math.max(0,b/q/(e*e)-1));
+  }
+  function move(){   // every particle a step along the slopes, read off smoothly over the nine cells around it
+    var ff=Math.pow(0.5,DT/FHL),W=LONG*Math.max(1,ratio),H=LONG/Math.min(1,ratio),fs=FORCE*LONG*RN*3.6*DT,ax=fs*w/W,ay=fs*h/H,most=VMAX*w/W,dim=0.002/4294967296,wl=w-0.0001,hl=h-0.0001;   // the last two: beyond them a place could be rounded to the edge itself, which is no cell
+    var s,i,o,x,y,a,b,x0,x1,x2,y0,y1,y2,a0,a1,a2,b0,b1,b2,u,v,m;most*=most;
+    for(s=0;s<K;s++)for(i=s,o=s*N*2;i<n;i+=K){
+      a=X[i];b=Y[i];x=a|0;y=b|0;a-=x;b-=y;
+      x1=x*2;x0=x?x1-2:w*2-2;x2=x<w-1?x1+2:0;y1=o+y*w*2;y0=y?y1-w*2:o+(h-1)*w*2;y2=y<h-1?y1+w*2:o;
+      a0=0.5*(1-a)*(1-a);a2=0.5*a*a;a1=1-a0-a2;b0=0.5*(1-b)*(1-b);b2=0.5*b*b;b1=1-b0-b2;
+      rng=Math.imul(rng,1664525)+1013904223|0;   // a faint jitter keeps the swarm from freezing onto the cells
+      u=U[i]*ff+((slope[y0+x0]*a0+slope[y0+x1]*a1+slope[y0+x2]*a2)*b0+(slope[y1+x0]*a0+slope[y1+x1]*a1+slope[y1+x2]*a2)*b1+(slope[y2+x0]*a0+slope[y2+x1]*a1+slope[y2+x2]*a2)*b2+rng*dim)*ax;
+      rng=Math.imul(rng,1664525)+1013904223|0;
+      v=V[i]*ff+((slope[y0+x0+1]*a0+slope[y0+x1+1]*a1+slope[y0+x2+1]*a2)*b0+(slope[y1+x0+1]*a0+slope[y1+x1+1]*a1+slope[y1+x2+1]*a2)*b1+(slope[y2+x0+1]*a0+slope[y2+x1+1]*a1+slope[y2+x2+1]*a2)*b2+rng*dim)*ay;
+      m=u*u+v*v;if(m>most){m=Math.sqrt(most/m);u*=m;v*=m;}
+      U[i]=u;V[i]=v;a=X[i]+u*DT;b=Y[i]+v*DT;if(a<0)a+=w;if(a>=wl)a=a>w?a-w:0;if(b<0)b+=h;if(b>=hl)b=b>h?b-h:0;X[i]=a;Y[i]=b;
+    }
+    stepN++;
+  }
+  var DOT=new Float32Array(1026);for(var i=0;i<1026;i++)DOT[i]=Math.exp(-1.25*i*i/1048576);
+  port.onmessage=function(e){
+    var d=e.data,t,o,q,i,a,b;
+    if(d.ratio&&d.ratio!==ratio||!w)size(d.ratio||1);
+    if(d.mat){mat=d.mat;age=0;uneven=9;}
+    if(d.buf){
+      t=clock();fields();move();if(++age>330&&age%30===0)uneven=lumps();o=new Uint16Array(d.buf,32);a=65535/w;b=65535/h;for(i=0,q=0;i<n;i++){o[q++]=X[i]*a;o[q++]=Y[i]*b;}
+      o=new Float32Array(d.buf,0,8);o[0]=stepN;o[1]=clock()-t;o[2]=uneven;port.postMessage(d.buf,[d.buf]);
+    }
+  };
+}
+
+// ---- the thread, and the world's clock ----
+// Up to nine states are on their way, so the page only has to move smoothly from one to the next. How fast the world's
+// time goes follows from how many of them lie ready: 30 steps a second if the set can, and otherwise as fast as it
+// can. Four in hand carry it over the moments when the processor is needed elsewhere. A state begins with the number of
+// the step and the milliseconds it took.
+var POOL=9,READY=4,thread=null,port=null,Q=[],spare=[],tau=0,pace=40,ahead=READY,tempo=0,stepMs=0;
+function send(m){if(thread)thread.postMessage(m,m.buf?[m.buf]:[]);else if(port)port.onmessage({data:m});}
+function got(b){Q.push(new Float32Array(b));}
+function here(){   // no workers: the same function, on the page itself
+  if(port)return;
+  if(thread){thread.terminate();thread=null;}
+  port={postMessage:got};Q=[];spare=[];tau=0;
+  for(var i=0;i<POOL;i++)spare.push(new ArrayBuffer(BYTES));
+  world(port,C);send(rules());
+}
+function startWorld(){
+  try{
+    thread=new Worker(URL.createObjectURL(new Blob(["("+world+")(self,"+JSON.stringify(C)+")"],{type:"text/javascript"})));
+    thread.onmessage=function(e){got(e.data);};thread.onerror=here;
+    send(rules());for(var i=0;i<POOL;i++)send({buf:new ArrayBuffer(BYTES)});
+  }catch(e){here();}
+  setTimeout(function(){if(!Q.length)here();},4000);
+}
+function clock(dt){
+  if(port&&spare.length)send({buf:spare.pop()});   // at most one step a frame
+  if(!Q.length)return false;
+  if(!tau){   // begin with four in hand, at the pace the first of them suggest
+    if(Q.length<READY)return false;
+    for(var i=0,ms=1e9;i<Q.length;i++)ms=Math.min(ms,Q[i][1]);
+    tau=Q[0][0];pace=clamp(700/ms,10,30);tempo=pace;
+  }
+  var end=Q[Q.length-1][0],t0=tau;
+  ahead+=(end-tau-ahead)*(1-Math.exp(-dt/0.12));
+  pace=clamp(pace+(ahead-READY)*0.4*dt,4,30);
+  tau=Math.min(end,tau+clamp(pace+(ahead-READY)*1.5,0,30)*dt);
+  if(dt>0)tempo+=((tau-t0)/dt-tempo)*(1-Math.exp(-dt/1.5));
+  while(Q.length>1&&tau>=Q[1][0]){
+    var o=Q.shift();stepMs+=(o[1]-stepMs)*0.05;
+    if(thread)send({buf:o.buffer});else spare.push(o.buffer);
+  }
+  return true;
+}
+
+// ---- drawing: every particle a speck of light, in trails that fade, with a glow around it all ----
+// The light in the trails is kept at a part of its strength (WHITE), since 8 bits end at white and dense places are much
+// brighter than that. The glow is that of primordium2.html: the trails made small and blurred, twice.
+var WHITE=2,FADE=0.22,SIZE=4,LIGHT=1.7;                        // the last two: how large a particle is on a screen of 1080 lines, and how much brighter than there
+var gl=null,G={},trail=[],soft=[],nowT=0,lit=0,bTri,bAt=[],cv=el("c"),pw=1,ph=1,fresh=true;   // the picture is pw x ph pixels
+var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
+var VS_SPECK=["precision highp float;",
+  "attribute vec2 aC,aP;uniform float uF,uSize;",   // where a particle is in one state and in the next; how far in between
+  "void main(){vec2 d=aP-aC;d-=floor(d+.5);vec2 p=fract(aC+d*uF);gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);gl_PointSize=uSize;}"].join("\n");
+var FS_SPECK="uniform vec3 uCol;void main(){vec2 d=gl_PointCoord-.5;gl_FragColor=vec4(uCol*exp(-dot(d,d)*7.),1.);}";
+var VS_FULL=["precision highp float;","attribute vec2 aC;uniform vec2 uStep;varying vec2 vUv,vA,vB,vC,vD;",
+  "void main(){vUv=aC*.5+.5;vA=vUv-uStep;vB=vUv+uStep;vC=vUv+vec2(uStep.x,-uStep.y);vD=vUv+vec2(-uStep.x,uStep.y);gl_Position=vec4(aC,0.,1.);}"].join("\n");
+var FS_FADE="varying vec2 vUv;uniform sampler2D uA;uniform vec2 uKeep;void main(){gl_FragColor=vec4(texture2D(uA,vUv).rgb*uKeep.x-uKeep.y,1.);}";
+var FS_SMALL="varying vec2 vA,vB,vC,vD;uniform sampler2D uA;void main(){gl_FragColor=(texture2D(uA,vA)+texture2D(uA,vB)+texture2D(uA,vC)+texture2D(uA,vD))*.25;}";
+var FS_SOFT="varying vec2 vUv,vA,vB;uniform sampler2D uA;void main(){gl_FragColor=texture2D(uA,vUv)*.4+(texture2D(uA,vA)+texture2D(uA,vB))*.3;}";
+var FS_SHOW=["varying vec2 vUv;uniform sampler2D uA,uB,uC;uniform vec2 uLight;",
+  "void main(){",
+  "  vec3 c=(texture2D(uA,vUv).rgb+texture2D(uB,vUv).rgb*.48+texture2D(uC,vUv).rgb*.336)*uLight.y;",
+  "  gl_FragColor=vec4(pow(1.-exp(-1.05*c),vec3(.91))*uLight.x,1.);",
+  "}"].join("\n");
+function program(vs,fs){
+  var p=gl.createProgram(),src=[vs,PREC+fs],i,s;
+  for(i=0;i<2;i++){
+    s=gl.createShader(i?gl.FRAGMENT_SHADER:gl.VERTEX_SHADER);gl.shaderSource(s,src[i]);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)&&!gl.isContextLost())throw new Error("shader: "+gl.getShaderInfoLog(s));
+    gl.attachShader(p,s);
+  }
+  gl.bindAttribLocation(p,0,"aC");gl.bindAttribLocation(p,1,"aP");gl.bindAttribLocation(p,2,"aS");gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error("program: "+gl.getProgramInfoLog(p));
+  p.u={};for(i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS)-1;i>=0;i--){
+    s=gl.getActiveUniform(p,i).name;p.u[s.replace("[0]","")]=gl.getUniformLocation(p,s);}
+  return p;
+}
+function target(w,h,f){   // a texture to draw in, w x h pixels
+  var t=gl.createTexture(),b=gl.createFramebuffer(),c=gl.TEXTURE_2D;
+  gl.bindTexture(c,t);gl.texImage2D(c,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(c,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(c,gl.TEXTURE_MAG_FILTER,f);
+  gl.texParameteri(c,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(c,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,b);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,c,t,0);
+  gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  return {t:t,f:b,w:w,h:h};
+}
+function drop(o){if(o){gl.deleteTexture(o.t);gl.deleteFramebuffer(o.f);}}
+function buffer(kind,data,use){var b=gl.createBuffer();gl.bindBuffer(kind,b);gl.bufferData(kind,data,use);return b;}
+function makeGL(){
+  var o={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false},x;
+  gl=cv.getContext("webgl",o)||cv.getContext("experimental-webgl",o);
+  if(!gl)throw new Error("no WebGL");
+  x=gl.getExtension("WEBGL_debug_renderer_info");if(x)gpu=" &nbsp;·&nbsp; "+gl.getParameter(x.UNMASKED_RENDERER_WEBGL);
+  G.speck=program(VS_SPECK,FS_SPECK);G.fade=program(VS_FULL,FS_FADE);G.small=program(VS_FULL,FS_SMALL);G.soft=program(VS_FULL,FS_SOFT);G.show=program(VS_FULL,FS_SHOW);
+  bTri=buffer(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  for(var i=0;i<2;i++)bAt[i]={b:buffer(gl.ARRAY_BUFFER,C.n*4,gl.DYNAMIC_DRAW),step:-1};
+  gl.disable(gl.DITHER);gl.blendFunc(gl.ONE,gl.ONE);gl.enableVertexAttribArray(0);trail=[];soft=[];resize();
+}
+function resize(){
+  var iw=Math.max(1,window.innerWidth),ih=Math.max(1,window.innerHeight),s=LV[lv]*Math.min(window.devicePixelRatio||1,1080/ih),was=trail[nowT],old=trail.concat(soft),i;
+  pw=Math.max(16,Math.round(iw*s));ph=Math.max(16,Math.round(ih*s));cv.width=pw;cv.height=ph;fresh=true;if(mat.length)send({ratio:iw/ih});
+  if(!gl)return;
+  trail=[target(pw,ph,gl.LINEAR),target(pw,ph,gl.LINEAR)];nowT=0;
+  for(i=0;i<4;i++)soft[i]=target(Math.max(2,pw>>(i<2?2:3)),Math.max(2,ph>>(i<2?2:3)),gl.LINEAR);
+  if(was){full(G.fade,was,trail[0],0,0);gl.uniform2f(G.fade.u.uKeep,1,0);gl.drawArrays(gl.TRIANGLES,0,3);}   // the trails come along
+  for(i=0;i<old.length;i++)drop(old[i]);
+}
+function full(p,from,to,x,y){   // ready for one full-screen triangle
+  gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,to?to.w:pw,to?to.h:ph);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,from.t);gl.uniform1i(p.u.uA,0);gl.uniform2f(p.u.uStep,x,y);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bTri);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+}
+function small(from,a,b){   // made small in a, and blurred there by way of b
+  full(G.small,from,a,1/from.w,1/from.h);gl.drawArrays(gl.TRIANGLES,0,3);
+  for(var i=0;i<2;i++){full(G.soft,a,b,1.25/a.w,0);gl.drawArrays(gl.TRIANGLES,0,3);full(G.soft,b,a,0,1.25/a.h);gl.drawArrays(gl.TRIANGLES,0,3);}
+}
+function places(o,at,k){   // where the particles of species k are in this state, for one of the two attributes
+  var q=bAt[o[0]%2];gl.bindBuffer(gl.ARRAY_BUFFER,q.b);
+  if(q.step!==o[0]){q.step=o[0];gl.bufferSubData(gl.ARRAY_BUFFER,0,new Uint16Array(o.buffer,HEAD*4));}
+  gl.vertexAttribPointer(at,2,gl.UNSIGNED_SHORT,true,K*4,k*4);
+}
+function draw(s,e,f,light){   // f: how far between the states s and e
+  var t=s[0]+f,d=lit&&t>lit?Math.min(3,t-lit):lit?0:1,keep=Math.pow(1-FADE,d),i,b,u,q=SIZE*ph/1080,was=trail[nowT];
+  if(d>0){   // d: the steps gone by since the last picture
+    q=Math.max(1.5,q);lit=t;full(G.fade,was,trail[nowT=1-nowT],0,0);gl.uniform2f(G.fade.u.uKeep,keep,0.0012);gl.drawArrays(gl.TRIANGLES,0,3);
+    b=LIGHT*(1-keep)*pw*ph/(C.n*22)*3.61/(q*q)/WHITE;   // in primordium2.html a particle is 1.9 pixels
+    gl.useProgram(G.speck);u=G.speck.u;gl.uniform1f(u.uF,f);gl.uniform1f(u.uSize,q);gl.enable(gl.BLEND);gl.enableVertexAttribArray(1);
+    for(i=0;i<K;i++){
+      places(s,0,i);places(e,1,i);gl.uniform3f(u.uCol,cols[i*3]*b,cols[i*3+1]*b,cols[i*3+2]*b);
+      gl.drawArrays(gl.POINTS,0,Math.floor((C.n-1-i)/K)+1);
+    }
+    gl.disable(gl.BLEND);gl.disableVertexAttribArray(1);
+    small(trail[nowT],soft[0],soft[1]);small(soft[0],soft[2],soft[3]);
+  }
+  if(!d&&fade===1&&!fresh)return;
+  fresh=false;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,soft[0].t);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,soft[2].t);
+  full(G.show,trail[nowT],null,0,0);gl.uniform1i(G.show.u.uB,1);gl.uniform1i(G.show.u.uC,2);gl.uniform2f(G.show.u.uLight,light,WHITE);gl.drawArrays(gl.TRIANGLES,0,3);
+}
+
+// ---- sharpness: as many pixels as the set can draw smoothly ----
+// Tried out behind black at the start, from the middle up or down. If the drawing becomes too heavy later on, it goes
+// a step coarser. After a minute without trouble it tries a step finer, and if that proves too heavy, again after ten.
+// A step coarser that does not help is taken back: then the drawing is not what holds things up. A set for which even
+// the coarsest is too heavy shows every other picture: an even 30 a second looks calmer than 40 with gaps.
+var LV=[1,0.8,0.667,0.5,0.375],lv=2,half=false,phase=0,frames=0,sum=0,took=[],good=-1,start=0;
+var slow=0,was=0,noDown=0,noUp=60,sinceUp=1e9;
+function level(l){lv=l;resize();frames=-4;sum=0;took=[];}
+function smooth(){   // 50 or 60 pictures a second, and fewer than one in eight skipped
+  var n=took.length,mid=took.sort(function(a,b){return a-b;})[n>>1],late=0,i;
+  for(i=0;i<n;i++)if(took[i]>1.5*mid)late++;
+  took=[];return mid<21.5&&late*8<n;
+}
+function tryOut(ft){
+  if(++frames<=0)return;
+  sum+=Math.min(ft,100);took.push(ft);if(phase?frames<24&&(sum<700||frames<5):frames<36&&sum<3000)return;
+  var avg=sum/frames,ok=smooth();frames=sum=0;
+  if(phase===0){phase=1;return;}   // the first ones count for nothing: starting up takes its time
+  if(ok){good=lv;if(lv>0&&!start){level(lv-1);return;}}
+  else if(good>=0)level(good);
+  else if(lv<4){start=start||avg;level(lv+1);return;}
+  else if(avg>0.9*start)level(2);           // not the drawing, but a browser that never goes any faster
+  else half=avg>21.5&&avg<30;
+  phase=2;
+}
+function keepUp(ft,dt){
+  noDown-=dt;noUp-=dt;sinceUp+=dt;if(ft>500||++frames<=0)return;
+  sum+=ft;took.push(ft);if(sum<2000)return;
+  var avg=sum/frames,ok=smooth();frames=sum=0;
+  if(was){if(avg>0.93*was){level(lv-1);noDown=3600;}was=0;return;}
+  slow=(half?avg>40:!ok)?slow+1:0;
+  if(slow>1&&noDown<=0&&(lv<4||!half&&avg>21.5&&avg<30)){
+    slow=0;noUp=sinceUp<15?600:60;
+    if(lv<4){was=avg;level(lv+1);}else half=true;
+  }else if(!slow&&noUp<=0&&(half||lv>0)){
+    sinceUp=0;noUp=60;
+    if(half)half=false;else level(lv-1);
+  }
+}
+
+// ---- the page: the text, the one button, the loop ----
+var last=0,odd=false,fade=0,lostT=0,textT=1e9,infoT=0,every=20,broken=false,tried=false,pressed=0,atX=0,atY=0,gpu="";
+var worldT=0;
+function isFull(){var d=document;return !!(d.fullscreenElement||d.webkitFullscreenElement||d.webkitCurrentFullScreenElement);}
+function canFull(){var e=document.documentElement;
+  return e.requestFullscreen||e.webkitRequestFullscreen||e.webkitRequestFullScreen||e.mozRequestFullScreen||null;}
+function wake(s){textT=s;el("t").style.opacity=1;cv.style.cursor="";info();}
+function info(){
+  var ua=navigator.userAgent,b=/Chrome\/(\d+)/.exec(ua)||/Version\/([\d.]+)/.exec(ua);
+  el("h").innerHTML=broken?"":canFull()&&!isFull()&&!tried?"OK &nbsp;full screen":"OK &nbsp;another world";
+  if(!broken)el("i").innerHTML=[name,Math.round(1000/every)+" pictures and "+Math.round(tempo)+" steps a second",
+    pw+" x "+ph+(half?" half":""),stepMs.toFixed(1)+" ms",(b?"Chrome "+b[1]:"")+gpu].join(" &nbsp;·&nbsp; ");
+}
+function trouble(e){   // on a television nobody can look under the bonnet, so it says what is wrong
+  broken=true;textT=1e9;el("t").style.opacity=1;el("h").innerHTML="";
+  el("i").innerHTML="Primordium II cannot run here: "+(e&&e.message||e)+"<br>"+navigator.userAgent;
+}
+function press(){
+  var f=canFull(),p,t=now();
+  if(broken||t-pressed<700)return;   // some sets report one press as a key and as a click
+  pressed=t;
+  if(f&&!isFull()&&!tried){tried=true;try{p=f.call(document.documentElement);if(p&&p["catch"])p["catch"](function(){});}catch(e){}}
+  else{another();tried=!isFull();}
+  stayOn();wake(5);
+}
+function stayOn(){   // newer browsers can be asked to keep the screen on
+  try{if(navigator.wakeLock)navigator.wakeLock.request("screen")["catch"](function(){});}catch(e){}
+}
+function frame(t){
+  if(broken)return;
+  raf(frame);
+  try{picture(typeof t==="number"?t:now());}catch(e){trouble(e);}
+}
+function picture(t){
+  if(half&&phase===2&&(odd=!odd))return;
+  var ft=t-last,dt=clamp(ft/1000,0,0.1),s,e;last=t;
+  if(!clock(dt))return;
+  if(!gl||gl.isContextLost()){lost(ft/1000);return;}
+  if(lostT){lostT=0;if(textT<=0)wake(3);}
+  if((worldT-=dt)<=0)another();
+  if(Q[0][2]<0.45)another();   // rules that leave only a mist
+  for(var i=0;i<3*K;i++)cols[i]+=(aim[i]-cols[i])*(1-Math.exp(-dt/2));
+  if(phase<2)tryOut(ft);else{keepUp(ft,dt);fade=Math.min(1,fade+dt/2.5);if(fade<1&&textT>1e8)wake(9);}
+  s=Q[0];e=Q.length>1?Q[1]:s;draw(s,e,e===s?0:clamp(tau-s[0],0,1),fade*fade*(3-2*fade));
+  if(ft>0&&ft<1000)every+=(ft-every)*0.03;
+  if(textT>0){
+    textT-=ft/1000;
+    if(textT<=0){el("t").style.opacity=0;cv.style.cursor="none";}
+    else if((infoT-=dt)<0){infoT=0.5;info();}
+  }
+}
+// A set may take the graphics chip away at any time, or not give it at all for a while. The world plays on in its own
+// thread, so only the drawing has to start again: when the chip is given back, or else on a new canvas, tried every ten
+// seconds for as long as it takes.
+function startDrawing(){
+  cv.addEventListener("webglcontextlost",function(e){e.preventDefault();},false);
+  cv.addEventListener("webglcontextrestored",startAgain,false);
+  startAgain();
+}
+function startAgain(){
+  try{makeGL();}
+  catch(e){
+    if(gl&&!gl.isContextLost()){trouble(e);return;}
+    gl=null;textT=0;el("t").style.opacity=1;el("h").innerHTML="";
+    el("i").innerHTML="No graphics chip to draw with (WebGL). Trying again.<br>"+navigator.userAgent;
+  }
+}
+function lost(sec){
+  if((lostT+=sec)<4)return;
+  lostT=-6;
+  var c=cv.cloneNode(false);cv.parentNode.replaceChild(c,cv);cv=c;startDrawing();
+}
+function raf(f){(window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(g){setTimeout(function(){g(now());},16);}).call(window,f);}
+try{
+  resize();another();for(var i=0;i<3*K;i++)cols[i]=aim[i];
+  window.addEventListener("resize",resize,false);
+  document.addEventListener("click",press,false);
+  document.addEventListener("keydown",function(e){if(e.keyCode===13||e.keyCode===32){e.preventDefault();press();}},false);
+  document.addEventListener("mousemove",function(e){   // the pointer brings the text back, if it really moves
+    if(textT<4&&phase===2&&(Math.abs(e.clientX-atX)>2||Math.abs(e.clientY-atY)>2))wake(4);atX=e.clientX;atY=e.clientY;},false);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)stayOn();},false);
+  document.addEventListener("fullscreenchange",function(){tried=false;},false);
+  document.addEventListener("webkitfullscreenchange",function(){tried=false;},false);
+  info();startDrawing();startWorld();stayOn();raf(frame);
+}catch(e){trouble(e);}
+</script>
+</body>
+</html>

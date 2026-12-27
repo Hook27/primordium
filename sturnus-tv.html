@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sturnus TV · murmuration</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Cdefs%3E%3CradialGradient%20id='g'%3E%3Cstop%20offset='0'%20stop-color='%23c98bd6'%20stop-opacity='.45'/%3E%3Cstop%20offset='1'%20stop-color='%23c98bd6'%20stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%2305060a'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='14'%20fill='url(%23g)'/%3E%3Ccircle%20cx='16.00'%20cy='6.70'%20r='2.7'%20fill='%23c98bd6'/%3E%3Ccircle%20cx='22.58'%20cy='9.42'%20r='2.7'%20fill='%23c98bd6'/%3E%3Ccircle%20cx='25.30'%20cy='16.00'%20r='2.7'%20fill='%23c98bd6'/%3E%3Ccircle%20cx='22.58'%20cy='22.58'%20r='2.7'%20fill='%23c98bd6'/%3E%3Ccircle%20cx='16.00'%20cy='25.30'%20r='2.7'%20fill='%23c98bd6'/%3E%3Ccircle%20cx='9.42'%20cy='22.58'%20r='2.7'%20fill='%23c98bd6'/%3E%3Ccircle%20cx='6.70'%20cy='16.00'%20r='2.7'%20fill='%23c98bd6'/%3E%3Ccircle%20cx='9.42'%20cy='9.42'%20r='2.7'%20fill='%23c98bd6'/%3E%3Ccircle%20cx='16.0'%20cy='13.6'%20r='2.3'%20fill='%23e1bfe8'/%3E%3Ccircle%20cx='13.9'%20cy='17.4'%20r='2.3'%20fill='%23e1bfe8'/%3E%3Ccircle%20cx='18.1'%20cy='17.4'%20r='2.3'%20fill='%23e1bfe8'/%3E%3C/svg%3E">
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#000;color:#dfe6f0;
+    font-family:Menlo,Consolas,"DejaVu Sans Mono",monospace}
+  #c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
+  #t{position:fixed;left:4%;bottom:6%;font-size:26px;line-height:1.5;text-shadow:0 0 8px #000,0 0 2px #000;
+    pointer-events:none;transition:opacity 1s;-webkit-transition:opacity 1s}
+  #t h1{margin:0;font-size:32px;font-weight:400;letter-spacing:.3em;color:#c98bd6}
+  #t p{margin:0}
+  #i{font-size:18px;color:#9fb0c0}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A murmuration: hundreds of birds wheel over an unseen roost as one body"></canvas>
+<div id="t"><h1>STURNUS</h1><p id="h"></p><p id="i"></p></div>
+<script>
+"use strict";
+// Sturnus for the browser of a television. That browser is as old as the set: one from 2017 has Chrome 47 inside. Hence
+// the old-fashioned JavaScript, and plain WebGL 1 without anything a set might lack. The sky is as high as the window of
+// a small laptop, whatever the screen, so that the birds are large enough to see from a couch. There is no panel, for a
+// remote control only has OK: every four minutes the flock flies in another way under another sky, and a falcon comes by
+// now and then. The rules every bird goes by, the ways of flying and the looks are those of sturnus.html.
+var N=1800,H=640,W=1138,C={n:N,w:W,h:H,first:1800};           // birds; the sky, whose width follows the screen; the falcon's first step
+var LEN=12+4*N,BYTES=LEN*4;                                    // a state: 12 numbers about the whole, then 4 for every bird
+function rand32(){return (Math.random()*4294967296)>>>0;}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function now(){return window.performance&&performance.now?performance.now():Date.now();}
+function el(id){return document.getElementById(id);}
+
+// ---- skies and ways of flying: the palettes and presets of sturnus.html ----
+var skies=[   // top, horizon, ground, birds, falcon
+  [0.08,0.06,0.18, 0.86,0.46,0.44, 0.05,0.03,0.08, 0.05,0.04,0.09, 1,0.42,0.32],      // dusk
+  [0.10,0.13,0.30, 0.97,0.74,0.48, 0.06,0.07,0.13, 0.06,0.05,0.10, 1,0.48,0.29],      // dawn
+  [0.20,0.22,0.27, 0.64,0.66,0.70, 0.10,0.10,0.13, 0.06,0.06,0.08, 1,0.82,0.29],      // storm
+  [0.13,0.04,0.18, 1.00,0.46,0.13, 0.06,0.02,0.06, 0.05,0.02,0.06, 1,0.88,0.29],      // ember
+  [0.87,0.88,0.92, 0.74,0.76,0.82, 0.80,0.81,0.85, 0.05,0.05,0.08, 0.82,0.23,0.23]    // ink
+];
+var ways=[   // sight, neighbours, separation, alignment, cohesion, speed, pull of the roost, agility
+  ["murmuration",52,7,1.4,1.1,0.8,3.2,0.3,0.18],
+  ["mill",44,8,1.6,0.05,0.35,3.7,0.94,0.26],
+  ["skein",74,6,0.35,2.6,1.1,4.3,0.08,0.2],
+  ["panic",56,9,2.8,0.5,0.7,5.3,0.7,0.36],
+  ["school",34,6,1.6,1.9,1.5,3,0.36,0.26]
+];
+var sky=new Float32Array(15),skyTo=sky,way=-1,pal=-1,seed=0;
+var flock=new Float32Array(N*4),shape=new Float32Array((N+1)*4);   // where the birds begin; the falcon and then each of them: length, width of the line, wings, layer
+function other(now){return now<0?0:(now+1+Math.floor(Math.random()*4))%5;}   // one of five, and never the same twice in a row
+function another(){way=other(way);pal=other(pal);skyTo=skies[pal];worldT=240;send(rules());}
+function rules(){return {way:ways[way].slice(1),w:W,birds:tau?null:flock};}
+function glide(k){for(var i=0;i<15;i++)sky[i]+=(skyTo[i]-sky[i])*k;}
+function spawn(){   // a seed gives the same flock as in sturnus.html
+  var a=(seed=rand32())||1,i,h,z;
+  function r(){var t;a=a+0x6D2B79F5|0;t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}
+  shape[0]=10;shape[1]=2.4;shape[2]=0.85;shape[3]=0;          // the falcon
+  for(i=0;i<N;i++){
+    flock[i*4]=clamp(W*0.5+(r()-0.5)*W*0.5,4,W-4);flock[i*4+1]=clamp(H*0.42+(r()-0.5)*H*0.4,4,H-4);
+    h=r()*Math.PI*2;flock[i*4+2]=Math.cos(h)*ways[way][6];flock[i*4+3]=Math.sin(h)*ways[way][6];
+    z=r();h=4+i*4;shape[h]=2+z*2+r()*0.6;shape[h+1]=z<0.34?0.9:z<0.67?1.3:1.8;shape[h+2]=0.7;shape[h+3]=z<0.34?0:z<0.67?1:2;   // the far ones are thinner
+  }
+}
+
+// ---- the flock: the step of sturnus.html, in a thread of its own ----
+// Every bird minds the seven or so nearest to it, near or far: it keeps some distance, turns the way they fly and drifts
+// toward their middle. A soft pull keeps the flock wheeling over an unseen roost. Every buffer that comes in goes back
+// with the next state in it: the step, its milliseconds, whether the falcon is there, and then the place and the heading
+// of the falcon and of every bird.
+function world(port,C){
+  var N=C.n,H=C.h,W=C.w,FR=120,DS=18,EDGE=46,R=FR*1.15;   // how far fear reaches, personal space, the edge birds turn away from
+  var x=new Float32Array(N),y=new Float32Array(N),vx=new Float32Array(N),vy=new Float32Array(N),P=null,to=null,stepN=0;
+  var wide=grid(),fine=grid(),nIdx=new Int32Array(30),nD2=new Float32Array(30),cnt=0,LX=0,LY=0,cx=0,cy=0;
+  var hunt=0,fx=0,fy=0,fvx=0,fvy=0,turn=C.first;           // the falcon: 0 not there, 1 hunting, 2 on its way out; its next turn
+  function clock(){return typeof performance!=="undefined"&&performance.now?performance.now():Date.now();}
+  function lim(ux,uy,max){var m=ux*ux+uy*uy;if(m>max*max){m=max/Math.sqrt(m);LX=ux*m;LY=uy*m;}else{LX=ux;LY=uy;}}
+  function grid(){return {head:new Int32Array(1),nxt:new Int32Array(N),cols:1,rows:1,cw:1,ch:1};}
+  function fill(g,size){   // sort the birds into cells of at least this size
+    var i,c,gx,gy,cols=g.cols=Math.max(1,Math.floor(W/size)),rows=g.rows=Math.max(1,Math.floor(H/size)),cw=g.cw=W/cols,ch=g.ch=H/rows;
+    if(g.head.length<cols*rows)g.head=new Int32Array(cols*rows);
+    var head=g.head,nxt=g.nxt;for(c=0;c<cols*rows;c++)head[c]=-1;
+    for(i=0;i<N;i++){
+      gx=(x[i]/cw)|0;if(gx>=cols)gx=cols-1;else if(gx<0)gx=0;
+      gy=(y[i]/ch)|0;if(gy>=rows)gy=rows-1;else if(gy<0)gy=0;
+      c=gy*cols+gx;nxt[i]=head[c];head[c]=i;
+    }
+  }
+  function look(g,i,K){   // the K nearest birds within sight in this cell and those around it, in order of distance; returns how far
+    var head=g.head,nxt=g.nxt,cols=g.cols,rows=g.rows,xi=x[i],yi=y[i],far=P[0]*P[0],n=0,gx,gy,ox,oy,qx,qy,j,a,dx,dy,d2;
+    gx=(xi/g.cw)|0;if(gx>=cols)gx=cols-1;else if(gx<0)gx=0;
+    gy=(yi/g.ch)|0;if(gy>=rows)gy=rows-1;else if(gy<0)gy=0;
+    for(oy=-1;oy<=1;oy++){
+      qy=gy+oy;if(qy<0||qy>=rows)continue;
+      for(ox=-1;ox<=1;ox++){
+        qx=gx+ox;if(qx<0||qx>=cols)continue;
+        for(j=head[qy*cols+qx];j!==-1;j=nxt[j]){
+          if(j===i)continue;
+          dx=x[j]-xi;dy=y[j]-yi;d2=dx*dx+dy*dy;
+          if(d2<far){
+            a=n<K?n++:K-1;
+            while(a>0&&nD2[a-1]>d2){nD2[a]=nD2[a-1];nIdx[a]=nIdx[a-1];a--;}
+            nD2[a]=d2;nIdx[a]=j;if(n===K)far=nD2[K-1];
+          }
+        }
+      }
+    }
+    cnt=n;return far;
+  }
+  function step(){
+    var K=Math.round(P[1]),sep=P[2],ali=P[3],coh=P[4],cr=P[5],pull=P[6],maxF=P[7],minS=cr*0.55;
+    var i,j,a,near,dx,dy,d2,d,w,xi,yi,vix,viy,svx,svy,scx,scy,spx,spy,axx,ayy,m,my,mm,nvx,nvy,sp,nx,ny,sx=0,sy=0;
+    fill(wide,Math.max(10,P[0]));fill(fine,Math.max(10,P[0]/2));near=Math.min(fine.cw,fine.ch)-cr;near*=near;
+    for(i=0;i<N;i++){
+      xi=x[i];yi=y[i];vix=vx[i];viy=vy[i];
+      if(look(fine,i,K)>near||cnt<K)look(wide,i,K);   // enough of them close by: then nobody further away can be nearer
+      svx=svy=scx=scy=spx=spy=axx=ayy=0;
+      for(a=0;a<cnt;a++){
+        j=nIdx[a];svx+=vx[j];svy+=vy[j];scx+=x[j];scy+=y[j];
+        d=Math.sqrt(nD2[a]);if(d<DS&&d>0){w=(1-d/DS)/d;spx+=(xi-x[j])*w;spy+=(yi-y[j])*w;}
+      }
+      if(cnt>0){   // separation grows the closer they come and cohesion fades there: that is what keeps a flock open
+        mm=Math.sqrt(svx*svx+svy*svy);m=svx;my=svy;
+        if(mm>0){m=m/mm*cr;my=my/mm*cr;lim(m-vix,my-viy,maxF);axx+=LX*ali;ayy+=LY*ali;}
+        m=scx/cnt-xi;my=scy/cnt-yi;mm=Math.sqrt(m*m+my*my);
+        if(mm>0){w=coh*Math.min(1,mm/DS);m=m/mm*cr;my=my/mm*cr;lim(m-vix,my-viy,maxF);axx+=LX*w;ayy+=LY*w;}
+        axx+=spx*maxF*sep*2;ayy+=spy*maxF*sep*2;
+      }
+      m=W*0.5-xi;my=H*0.42-yi;mm=Math.sqrt(m*m+my*my);if(mm>0){w=maxF*pull/mm;axx+=m*w;ayy+=my*w;}
+      if(hunt){
+        dx=xi-fx;dy=yi-fy;d2=dx*dx+dy*dy;
+        if(d2<R*R&&d2>0){d=Math.sqrt(d2);w=1-d/R;lim(dx/d*cr-vix,dy/d*cr-viy,maxF*4);axx+=LX*5*w;ayy+=LY*5*w;}
+      }
+      if(xi<EDGE)axx+=maxF*0.6;else if(xi>W-EDGE)axx-=maxF*0.6;
+      if(yi<EDGE)ayy+=maxF*0.6;else if(yi>H-EDGE)ayy-=maxF*0.6;
+      nvx=vix+axx;nvy=viy+ayy;sp=Math.sqrt(nvx*nvx+nvy*nvy);
+      if(sp>cr){w=cr/sp;nvx*=w;nvy*=w;}else if(sp<minS&&sp>0){w=minS/sp;nvx*=w;nvy*=w;}
+      nx=xi+nvx;ny=yi+nvy;
+      if(nx<2){nx=2;nvx=Math.abs(nvx)*0.6;}else if(nx>W-2){nx=W-2;nvx=-Math.abs(nvx)*0.6;}
+      if(ny<2){ny=2;nvy=Math.abs(nvy)*0.6;}else if(ny>H-2){ny=H-2;nvy=-Math.abs(nvy)*0.6;}
+      vx[i]=nvx;vy[i]=nvy;x[i]=nx;y[i]=ny;sx+=nx;sy+=ny;
+    }
+    cx=sx/N;cy=sy/N;if(hunt===1)dive(cr*1.7,maxF*1.7);
+    stepN++;
+  }
+  function dive(fast,agile){   // the falcon dives at the middle of the flock, over and over
+    var dx=cx-fx,dy=cy-fy,d=Math.sqrt(dx*dx+dy*dy)||1,s;
+    lim(dx/d*fast-fvx,dy/d*fast-fvy,agile);fvx+=LX;fvy+=LY;
+    s=Math.sqrt(fvx*fvx+fvy*fvy);if(s>fast){fvx*=fast/s;fvy*=fast/s;}
+    fx+=fvx;fy+=fvy;
+    if(fx<0||fx>W)fvx*=-1;if(fy<0||fy>H)fvy*=-1;
+    fx=Math.max(0,Math.min(W,fx));fy=Math.max(0,Math.min(H,fy));
+  }
+  function direct(){   // the falcon comes by now and then, for about half a minute, and then flies on out of the picture
+    if(hunt===2){fx+=fvx;fy+=fvy;if(fx<-30||fx>W+30||fy<-30||fy>H+30){hunt=0;turn=stepN+2700+1800*Math.random();}}
+    else if(stepN>=turn){
+      if(hunt){hunt=2;return;}
+      hunt=1;fx=-20;fy=H*0.3;fvx=P[5]*1.7;fvy=0;turn=stepN+1500+900*Math.random();
+    }
+  }
+  function write(o,ms){
+    var i,q=12,s;o[0]=stepN;o[1]=ms;o[2]=hunt;o[8]=fx;o[9]=fy;s=Math.sqrt(fvx*fvx+fvy*fvy)||1;o[10]=fvx/s;o[11]=fvy/s;
+    for(i=0;i<N;i++){s=Math.sqrt(vx[i]*vx[i]+vy[i]*vy[i])||1;o[q++]=x[i];o[q++]=y[i];o[q++]=vx[i]/s;o[q++]=vy[i]/s;}
+  }
+  port.onmessage=function(e){
+    var d=e.data,i,k,t;
+    if(d.w)W=d.w;
+    if(d.way){to=d.way;if(!P)P=to.slice();}
+    if(d.birds)for(i=0;i<N;i++){x[i]=d.birds[i*4];y[i]=d.birds[i*4+1];vx[i]=d.birds[i*4+2];vy[i]=d.birds[i*4+3];}
+    if(d.buf){
+      t=clock();k=1-Math.exp(-1/120);for(i=0;i<8;i++)P[i]+=(to[i]-P[i])*k;   // another way of flying comes in a few seconds
+      direct();step();write(new Float32Array(d.buf),clock()-t);port.postMessage(d.buf,[d.buf]);
+    }
+  };
+}
+
+// ---- the thread, and the world's clock ----
+// Up to nine states are on their way, so the page only has to move smoothly from one to the next. How fast the world's
+// time goes follows from how many of them lie ready: 60 steps a second if the set can, and otherwise as fast as it
+// can. Four in hand carry it over the moments when the processor is needed elsewhere. A state begins with the number of
+// the step and the milliseconds it took.
+var POOL=9,READY=4,thread=null,port=null,Q=[],spare=[],tau=0,pace=40,ahead=READY,tempo=0,stepMs=0;
+function send(m){if(thread)thread.postMessage(m,m.buf?[m.buf]:[]);else if(port)port.onmessage({data:m});}
+function got(b){Q.push(new Float32Array(b));}
+function here(){   // no workers: the same function, on the page itself
+  if(port)return;
+  if(thread){thread.terminate();thread=null;}
+  port={postMessage:got};Q=[];spare=[];tau=0;
+  for(var i=0;i<POOL;i++)spare.push(new ArrayBuffer(BYTES));
+  world(port,C);send(rules());
+}
+function startWorld(){
+  try{
+    thread=new Worker(URL.createObjectURL(new Blob(["("+world+")(self,"+JSON.stringify(C)+")"],{type:"text/javascript"})));
+    thread.onmessage=function(e){got(e.data);};thread.onerror=here;
+    send(rules());for(var i=0;i<POOL;i++)send({buf:new ArrayBuffer(BYTES)});
+  }catch(e){here();}
+  setTimeout(function(){if(!Q.length)here();},4000);
+}
+function clock(dt){
+  if(port&&spare.length)send({buf:spare.pop()});   // at most one step a frame
+  if(!Q.length)return false;
+  if(!tau){   // begin with four in hand, at the pace the first of them suggest
+    if(Q.length<READY)return false;
+    for(var i=0,ms=1e9;i<Q.length;i++)ms=Math.min(ms,Q[i][1]);
+    tau=Q[0][0];pace=clamp(700/ms,10,60);tempo=pace;
+  }
+  var end=Q[Q.length-1][0],t0=tau;
+  ahead+=(end-tau-ahead)*(1-Math.exp(-dt/0.12));
+  pace=clamp(pace+(ahead-READY)*0.4*dt,4,60);
+  tau=Math.min(end,tau+clamp(pace+(ahead-READY)*1.5,0,60)*dt);
+  if(dt>0)tempo+=((tau-t0)/dt-tempo)*(1-Math.exp(-dt/1.5));
+  while(Q.length>1&&tau>=Q[1][0]){
+    var o=Q.shift();stepMs+=(o[1]-stepMs)*0.05;
+    if(thread)send({buf:o.buffer});else spare.push(o.buffer);
+  }
+  return true;
+}
+
+// ---- drawing ----
+// Every bird is an arrowhead of two lines. Those of one layer first go together in a mask, so that they do not add up
+// where they cross; then the sky is drawn with the three layers over it, the far ones hazier. The falcon comes last. The
+// graphics chip gets the states themselves and works out where between two of them a bird is, so the page has no hand in it.
+var gl=null,G={},mask=null,bShape,bAt=[],bSky,flip=1,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
+var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
+var VS_BIRD=["precision highp float;",
+  "attribute vec4 aC,aP,aS;uniform float uF,uFlip;",   // place and heading in one state and in the next, and how far in between; length, width of the line, wings, layer
+  "uniform vec3 uSize;",                          // the picture in pixels, and pixels per unit
+  "varying vec4 vP;varying vec3 vS;varying vec3 vM;",
+  "void main(){",
+  "  vec4 q=mix(aC,aP,uF);q.zw=normalize(q.zw+vec2(0.,.0001));vS=vec3(aS.x,aS.x*aS.z,aS.y*.5)*uSize.z+vec3(0.,0.,.5);",
+  "  float s=2.*(length(vS.xy)+vS.z+1.);vP=vec4(q.z,q.w*uFlip,-q.w,q.z*uFlip)*s;vM=1.-min(abs(vec3(aS.w)-vec3(0.,1.,2.)),1.);",
+  "  vec2 p=q.xy*uSize.z;gl_PointSize=s;gl_Position=vec4(p.x/uSize.x*2.-1.,1.-p.y/uSize.y*2.,0.,1.);",
+  "}"].join("\n");
+var LINE=["varying vec4 vP;varying vec3 vS;varying vec3 vM;",
+  "float line(){",   // how much of the pixel lies on one of the two lines, from the beak to the tip of a wing
+  "  vec2 d=gl_PointCoord-.5,a=vec2(dot(d,vP.xy)-vS.x,abs(dot(d,vP.zw))),b=vec2(-2.*vS.x,vS.y);",
+  "  return clamp(vS.z-length(a-b*clamp(dot(a,b)/dot(b,b),0.,1.)),0.,1.);",
+  "}"].join("\n");
+var FS_BIRD=LINE+"void main(){gl_FragColor=vec4(vM*line(),1.);}";
+var FS_FALCON=LINE+"uniform vec4 uCol;void main(){gl_FragColor=vec4(uCol.rgb,uCol.a*line());}";
+var VS_SKY=["precision highp float;",
+  "attribute vec2 aC;uniform vec3 uSky[5];uniform float uAt[5];varying vec3 vC;varying vec2 vUv;",   // five colours on five heights
+  "void main(){int i=int(aC.y+.5);vC=uSky[i];vUv=vec2(aC.x*.5+.5,1.-uAt[i]);gl_Position=vec4(aC.x,1.-2.*uAt[i],0.,1.);}"].join("\n");
+var FS_SKY=["varying vec3 vC;varying vec2 vUv;uniform sampler2D uMask;uniform vec4 uFar,uMid,uNear;uniform float uLight;",
+  "void main(){",
+  "  vec3 m=texture2D(uMask,vUv).rgb,c=mix(vC,uFar.rgb,m.r*uFar.a);",
+  "  c=mix(mix(c,uMid.rgb,m.g*uMid.a),uNear.rgb,m.b*uNear.a);",
+  "  vec2 q=mod(floor(gl_FragCoord.xy),2.);gl_FragColor=vec4(c*uLight+(mod(2.*q.x+3.*q.y,4.)-1.5)/1020.,1.);",   // a grain too fine to see, against bands in the sky
+  "}"].join("\n");
+function program(vs,fs){
+  var p=gl.createProgram(),src=[vs,PREC+fs],i,s;
+  for(i=0;i<2;i++){
+    s=gl.createShader(i?gl.FRAGMENT_SHADER:gl.VERTEX_SHADER);gl.shaderSource(s,src[i]);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)&&!gl.isContextLost())throw new Error("shader: "+gl.getShaderInfoLog(s));
+    gl.attachShader(p,s);
+  }
+  gl.bindAttribLocation(p,0,"aC");gl.bindAttribLocation(p,1,"aP");gl.bindAttribLocation(p,2,"aS");gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error("program: "+gl.getProgramInfoLog(p));
+  p.u={};for(i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS)-1;i>=0;i--){
+    s=gl.getActiveUniform(p,i).name;p.u[s.replace("[0]","")]=gl.getUniformLocation(p,s);}
+  return p;
+}
+function target(w,h,f){   // a texture to draw in, w x h pixels
+  var t=gl.createTexture(),b=gl.createFramebuffer(),c=gl.TEXTURE_2D;
+  gl.bindTexture(c,t);gl.texImage2D(c,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(c,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(c,gl.TEXTURE_MAG_FILTER,f);
+  gl.texParameteri(c,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(c,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,b);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,c,t,0);
+  gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  return {t:t,f:b,w:w,h:h};
+}
+function drop(o){if(o){gl.deleteTexture(o.t);gl.deleteFramebuffer(o.f);}}
+function buffer(kind,data,use){var b=gl.createBuffer();gl.bindBuffer(kind,b);gl.bufferData(kind,data,use);return b;}
+// Which way up a chip draws a point differs, and it matters for something that looks a certain way. One point of four by
+// four pixels tells: in the lowest row its second coordinate should be near the end.
+function upright(any){
+  var p=program("attribute vec4 aC;void main(){gl_PointSize=4.;gl_Position=vec4(0.,0.,0.,1.)+aC*0.;}","void main(){gl_FragColor=vec4(gl_PointCoord,0.,1.);}");
+  var t=target(4,4,gl.NEAREST),d=new Uint8Array(4);
+  gl.viewport(0,0,4,4);gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,any);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.POINTS,0,1);gl.readPixels(1,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,d);drop(t);gl.deleteProgram(p);
+  return d[0]>32&&d[1]<128?-1:1;
+}
+function makeGL(){
+  var o={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false},x;
+  gl=cv.getContext("webgl",o)||cv.getContext("experimental-webgl",o);
+  if(!gl)throw new Error("no WebGL");
+  x=gl.getExtension("WEBGL_debug_renderer_info");if(x)gpu=" &nbsp;·&nbsp; "+gl.getParameter(x.UNMASKED_RENDERER_WEBGL);
+  G.bird=program(VS_BIRD,FS_BIRD);G.falcon=program(VS_BIRD,FS_FALCON);G.sky=program(VS_SKY,FS_SKY);
+  bShape=buffer(gl.ARRAY_BUFFER,shape,gl.STATIC_DRAW);
+  for(var i=0;i<2;i++)bAt[i]={b:buffer(gl.ARRAY_BUFFER,(N+1)*16,gl.DYNAMIC_DRAW),step:-1};
+  bSky=buffer(gl.ARRAY_BUFFER,new Float32Array([-1,0,1,0,-1,1,1,1,-1,2,1,2,-1,3,1,3,-1,4,1,4]),gl.STATIC_DRAW);
+  gl.disable(gl.DITHER);gl.enableVertexAttribArray(0);flip=upright(bSky);mask=null;resize();
+}
+function resize(){
+  var iw=Math.max(1,window.innerWidth),ih=Math.max(1,window.innerHeight),s=LV[lv]*Math.min(window.devicePixelRatio||1,1080/ih);
+  pw=Math.max(16,Math.round(iw*s));ph=Math.max(16,Math.round(ih*s));cv.width=pw;cv.height=ph;
+  if(W!==(iw=Math.round(H*iw/ih))){W=C.w=iw;send({w:W});}
+  if(gl){drop(mask);mask=target(pw,ph,gl.NEAREST);}
+}
+var stops=new Float32Array(15),heights=new Float32Array([0,0.6,0.8,0.875,1]);
+function mix(a,b,t,i){return sky[a*3+i]+(sky[b*3+i]-sky[a*3+i])*t;}   // between two colours of the sky
+function layer(where,haze,strength){gl.uniform4f(where,mix(3,1,haze,0),mix(3,1,haze,1),mix(3,1,haze,2),strength);}
+function places(o,at){   // the falcon and the birds of this state, for one of the two attributes
+  var q=bAt[o[0]%2];gl.bindBuffer(gl.ARRAY_BUFFER,q.b);
+  if(q.step!==o[0]){q.step=o[0];gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(o.buffer,32,(N+1)*4));}
+  gl.vertexAttribPointer(at,4,gl.FLOAT,false,0,0);
+}
+function birds(p,from,count,s,e,f){
+  gl.useProgram(p);gl.uniform3f(p.u.uSize,pw,ph,ph/H);gl.uniform1f(p.u.uF,f);gl.uniform1f(p.u.uFlip,flip);
+  gl.enable(gl.BLEND);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);places(s,0);places(e,1);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bShape);gl.vertexAttribPointer(2,4,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.POINTS,from,count);
+  gl.disable(gl.BLEND);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);
+}
+function draw(s,e,f,light){   // f: how far between the states s and e
+  var i,u=G.sky.u;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,mask.f);gl.viewport(0,0,pw,ph);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);birds(G.bird,1,N,s,e,f);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(G.sky);
+  for(i=0;i<3;i++){stops[i]=sky[i];stops[3+i]=mix(0,1,0.55,i);stops[6+i]=sky[3+i];stops[9+i]=mix(1,2,0.55,i);stops[12+i]=sky[6+i];}
+  gl.uniform3fv(u.uSky,stops);gl.uniform1fv(u.uAt,heights);gl.uniform1f(u.uLight,light);
+  layer(u.uFar,0.45,0.42);layer(u.uMid,0.2,0.62);layer(u.uNear,0,0.85);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,mask.t);gl.uniform1i(u.uMask,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bSky);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLE_STRIP,0,10);
+  if(s[2]>0&&e[2]>0){
+    gl.useProgram(G.falcon);gl.uniform4f(G.falcon.u.uCol,sky[12]*light,sky[13]*light,sky[14]*light,0.95);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);birds(G.falcon,0,1,s,e,f);
+  }
+}
+
+// ---- sharpness: as many pixels as the set can draw smoothly ----
+// Tried out behind black at the start, from the middle up or down. If the drawing becomes too heavy later on, it goes
+// a step coarser. After a minute without trouble it tries a step finer, and if that proves too heavy, again after ten.
+// A step coarser that does not help is taken back: then the drawing is not what holds things up. A set for which even
+// the coarsest is too heavy shows every other picture: an even 30 a second looks calmer than 40 with gaps.
+var LV=[1,0.8,0.667,0.5,0.375],lv=2,half=false,phase=0,frames=0,sum=0,took=[],good=-1,start=0;
+var slow=0,was=0,noDown=0,noUp=60,sinceUp=1e9;
+function level(l){lv=l;resize();frames=-4;sum=0;took=[];}
+function smooth(){   // 50 or 60 pictures a second, and fewer than one in eight skipped
+  var n=took.length,mid=took.sort(function(a,b){return a-b;})[n>>1],late=0,i;
+  for(i=0;i<n;i++)if(took[i]>1.5*mid)late++;
+  took=[];return mid<21.5&&late*8<n;
+}
+function tryOut(ft){
+  if(++frames<=0)return;
+  sum+=Math.min(ft,100);took.push(ft);if(phase?frames<24&&(sum<700||frames<5):frames<36&&sum<3000)return;
+  var avg=sum/frames,ok=smooth();frames=sum=0;
+  if(phase===0){phase=1;return;}   // the first ones count for nothing: starting up takes its time
+  if(ok){good=lv;if(lv>0&&!start){level(lv-1);return;}}
+  else if(good>=0)level(good);
+  else if(lv<4){start=start||avg;level(lv+1);return;}
+  else if(avg>0.9*start)level(2);           // not the drawing, but a browser that never goes any faster
+  else half=avg>21.5&&avg<30;
+  phase=2;
+}
+function keepUp(ft,dt){
+  noDown-=dt;noUp-=dt;sinceUp+=dt;if(ft>500||++frames<=0)return;
+  sum+=ft;took.push(ft);if(sum<2000)return;
+  var avg=sum/frames,ok=smooth();frames=sum=0;
+  if(was){if(avg>0.93*was){level(lv-1);noDown=3600;}was=0;return;}
+  slow=(half?avg>40:!ok)?slow+1:0;
+  if(slow>1&&noDown<=0&&(lv<4||!half&&avg>21.5&&avg<30)){
+    slow=0;noUp=sinceUp<15?600:60;
+    if(lv<4){was=avg;level(lv+1);}else half=true;
+  }else if(!slow&&noUp<=0&&(half||lv>0)){
+    sinceUp=0;noUp=60;
+    if(half)half=false;else level(lv-1);
+  }
+}
+
+// ---- the page: the text, the one button, the loop ----
+var last=0,odd=false,fade=0,lostT=0,textT=1e9,infoT=0,every=20,broken=false,tried=false,pressed=0,atX=0,atY=0,gpu="";
+var worldT=0;
+function isFull(){var d=document;return !!(d.fullscreenElement||d.webkitFullscreenElement||d.webkitCurrentFullScreenElement);}
+function canFull(){var e=document.documentElement;
+  return e.requestFullscreen||e.webkitRequestFullscreen||e.webkitRequestFullScreen||e.mozRequestFullScreen||null;}
+function wake(s){textT=s;el("t").style.opacity=1;cv.style.cursor="";info();}
+function info(){
+  var ua=navigator.userAgent,b=/Chrome\/(\d+)/.exec(ua)||/Version\/([\d.]+)/.exec(ua);
+  el("h").innerHTML=broken?"":canFull()&&!isFull()&&!tried?"OK &nbsp;full screen":"OK &nbsp;another world";
+  if(!broken)el("i").innerHTML=["seed "+seed.toString(36)+" "+ways[way][0],Math.round(1000/every)+" pictures and "+Math.round(tempo)+" steps a second",
+    pw+" x "+ph+(half?" half":""),stepMs.toFixed(1)+" ms",(b?"Chrome "+b[1]:"")+gpu].join(" &nbsp;·&nbsp; ");
+}
+function trouble(e){   // on a television nobody can look under the bonnet, so it says what is wrong
+  broken=true;textT=1e9;el("t").style.opacity=1;el("h").innerHTML="";
+  el("i").innerHTML="Sturnus cannot run here: "+(e&&e.message||e)+"<br>"+navigator.userAgent;
+}
+function press(){
+  var f=canFull(),p,t=now();
+  if(broken||t-pressed<700)return;   // some sets report one press as a key and as a click
+  pressed=t;
+  if(f&&!isFull()&&!tried){tried=true;try{p=f.call(document.documentElement);if(p&&p["catch"])p["catch"](function(){});}catch(e){}}
+  else{another();tried=!isFull();}
+  stayOn();wake(5);
+}
+function stayOn(){   // newer browsers can be asked to keep the screen on
+  try{if(navigator.wakeLock)navigator.wakeLock.request("screen")["catch"](function(){});}catch(e){}
+}
+function frame(t){
+  if(broken)return;
+  raf(frame);
+  try{picture(typeof t==="number"?t:now());}catch(e){trouble(e);}
+}
+function picture(t){
+  if(half&&phase===2&&(odd=!odd))return;
+  var ft=t-last,dt=clamp(ft/1000,0,0.1),s,e;last=t;
+  if(!clock(dt))return;
+  if(!gl||gl.isContextLost()){lost(ft/1000);return;}
+  if(lostT){lostT=0;if(textT<=0)wake(3);}
+  if((worldT-=dt)<=0)another();
+  glide(1-Math.exp(-dt/2));
+  if(phase<2)tryOut(ft);else{keepUp(ft,dt);fade=Math.min(1,fade+dt/2.5);if(fade<1&&textT>1e8)wake(9);}
+  s=Q[0];e=Q.length>1?Q[1]:s;draw(s,e,e===s?0:clamp(tau-s[0],0,1),fade*fade*(3-2*fade));
+  if(ft>0&&ft<1000)every+=(ft-every)*0.03;
+  if(textT>0){
+    textT-=ft/1000;
+    if(textT<=0){el("t").style.opacity=0;cv.style.cursor="none";}
+    else if((infoT-=dt)<0){infoT=0.5;info();}
+  }
+}
+// A set may take the graphics chip away at any time, or not give it at all for a while. The world plays on in its own
+// thread, so only the drawing has to start again: when the chip is given back, or else on a new canvas, tried every ten
+// seconds for as long as it takes.
+function startDrawing(){
+  cv.addEventListener("webglcontextlost",function(e){e.preventDefault();},false);
+  cv.addEventListener("webglcontextrestored",startAgain,false);
+  startAgain();
+}
+function startAgain(){
+  try{makeGL();}
+  catch(e){
+    if(gl&&!gl.isContextLost()){trouble(e);return;}
+    gl=null;textT=0;el("t").style.opacity=1;el("h").innerHTML="";
+    el("i").innerHTML="No graphics chip to draw with (WebGL). Trying again.<br>"+navigator.userAgent;
+  }
+}
+function lost(sec){
+  if((lostT+=sec)<4)return;
+  lostT=-6;
+  var c=cv.cloneNode(false);cv.parentNode.replaceChild(c,cv);cv=c;startDrawing();
+}
+function raf(f){(window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(g){setTimeout(function(){g(now());},16);}).call(window,f);}
+try{
+  resize();another();glide(1);
+  spawn();
+  window.addEventListener("resize",resize,false);
+  document.addEventListener("click",press,false);
+  document.addEventListener("keydown",function(e){if(e.keyCode===13||e.keyCode===32){e.preventDefault();press();}},false);
+  document.addEventListener("mousemove",function(e){   // the pointer brings the text back, if it really moves
+    if(textT<4&&phase===2&&(Math.abs(e.clientX-atX)>2||Math.abs(e.clientY-atY)>2))wake(4);atX=e.clientX;atY=e.clientY;},false);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)stayOn();},false);
+  document.addEventListener("fullscreenchange",function(){tried=false;},false);
+  document.addEventListener("webkitfullscreenchange",function(){tried=false;},false);
+  info();startDrawing();startWorld();stayOn();raf(frame);
+}catch(e){trouble(e);}
+</script>
+</body>
+</html>

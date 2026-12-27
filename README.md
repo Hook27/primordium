@@ -203,14 +203,46 @@ Every world except Vivarium carries the same kit:
   JavaScript that Chrome 47 (in Samsung sets of 2017) still understands, drawn with WebGL 1. The world is as
   high as a laptop's window, so that the dots can be seen from a couch, and gets new rules every four
   minutes. *OK* on the remote control gives full screen, and after that another world.
+- **Primordium II on a television** — a television that opens it is sent on to
+  [primordium2-tv.html](primordium2-tv.html). The graphics chip of an old set cannot keep numbers with fractions, so
+  there the processor moves the swarm, in a thread of its own and in JavaScript that Chrome 47 (in Samsung sets of
+  2017) still understands: a Fourier transform does all the blurring of the density fields at once. The force law, the
+  seeds and the presets are the same. There are 30000 particles instead of 120000, each about twice as large, and they
+  go at half speed. Every two and a half minutes the swarm gets other rules and other colours, by turns from a seed and
+  from a preset. *OK* on the remote control gives full screen, and after that other rules.
 - **Primordium II** — the same force law in its continuum limit, entirely on the GPU (WebGL2): each species deposits a density field, the fields are blurred to the interaction radius, and every particle surfs their gradients in a fragment shader. Rendered with HDR trails and a two-level bloom pyramid. Scales to hundreds of thousands of particles. On a GPU that cannot keep up it sheds nearly half of them after four seconds and says so, unless you set their number yourself; if that makes no clear difference they all come back.
+- **Lenia on a television** — a television that opens it is sent on to [lenia-tv.html](lenia-tv.html). The graphics
+  chip of an old set cannot keep numbers with fractions, so there the processor grows the dish, in a thread of its own
+  and in JavaScript that Chrome 47 (in Samsung sets of 2017) still understands: what some 400 neighbours of every cell
+  add up to comes out of a Fourier transform. The rule, the seeds and the presets are the same. The dish is 288 by 144
+  cells, goes at half speed and keeps drifting as with *Evolve*, and Orbium sails as a small fleet with a stranger now
+  and then. After 42 to 80 seconds another rule comes up. *OK* on the remote control gives full screen, and after that
+  another rule.
 - **Lenia** — Bert Chan's continuous cellular automaton on the GPU: a polar-sampled ring kernel convolved in a fragment shader, a Gaussian growth function, bicubic upscaling and HDR bloom. The Orbium preset plants the authentic published creature; the dish reseeds itself after extinctions.
+- **Formica on a television** — a television that opens it is sent on to [formica-tv.html](formica-tv.html): the
+  same step, maps and presets, ant for ant, in JavaScript that Chrome 47 (in Samsung sets of 2017) still understands,
+  computed in a thread of its own and drawn with WebGL 1. The story of a colony is soon told: scouts swarm out, roads
+  to the food appear, and the shortest of them remain. So there it goes at half speed with five times as much food,
+  and after 28 to 44 seconds another colony starts on another map. *OK* on the remote control gives full screen, and
+  after that another colony.
 - **Mycelia / Formica** — agents reading & depositing onto diffusing scent fields (separable box-blur + evaporation), rendered by tone-mapping the field.
+- **Mycelia on a television** — a television that opens it is sent on to [mycelia-tv.html](mycelia-tv.html): the
+  same 14000 crawlers and rules in JavaScript that Chrome 47 (in Samsung sets of 2017) still understands, computed in
+  a thread of its own, and the field enlarged with WebGL 1. A crawler keeps its heading as a direction instead of an
+  angle, which spares a hundred thousand sines a step. A culture is at its best while it grows, so after 15 to 50
+  seconds a new one is sown, with other rules and colours. *OK* on the remote control gives full screen, and after
+  that another culture.
 - **Vivarium** — Primordium's simulation plus a measurement layer: union-find clustering over the
   spatial hash (sharing one neighbour sweep with the species-mixing metric), circular-mean centroids
   for bodies straddling the toroidal seam, covariance eigenvalues for elongation, and *n*-fold
   symmetry computed by raising each particle's unit vector to the *n*-th power through an
   angle-addition recurrence — no `atan2`, `sin` or `cos` in the hot loop.
+- **Vivarium on a television** — a television that opens it is sent on to [vivarium-tv.html](vivarium-tv.html): the
+  same game, creature for creature to the last bit, in JavaScript that Chrome 47 (in Samsung sets of 2017) still
+  understands, with the dish drawn by WebGL 1. It is laid out for a couch: the dish on the right, and large letters and
+  buttons for a pointer that is moved with the remote control. The six dishes of the breeding lab share a fixed time per
+  picture, so on a slow set a generation takes longer but looks as smooth. Catches are kept under the same key in the
+  same form; the export to the clipboard is left out.
 - **Navis** — Primordium's step on a camera-centred torus with renewal at the seam, one matrix of up
   to 16×16 for locals and guests (every species carrying its own hue and its own laws of nature; the
   grid cells are as wide as the widest radius, and where paces differ the camera and towing work with
@@ -241,7 +273,11 @@ Every world except Vivarium carries the same kit:
   frames come clearly faster is taken back and not tried again for five minutes: then something else sets
   the pace, such as a browser that saves the battery at 30 frames a second. When the processor is the
   bottleneck it says once that fewer particles will help. Save PNG always renders at full resolution.
-- **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free. Separation grows the closer two birds come and cohesion fades there, so a flock keeps its birds apart instead of collapsing; the roost pulls rather than steers, so a flock can wheel around it.
+- **Sturnus** — boids with **topological** neighbours (the *k* nearest, not a fixed radius) on a spatial hash; that is why the flock stays whole and scale-free. Separation grows the closer two birds come and cohesion fades there, so a flock keeps its birds apart instead of collapsing; the roost pulls rather than steers, so a flock can wheel around it. A television that opens it is sent on to
+  [sturnus-tv.html](sturnus-tv.html): the same flock of 1800 birds, step for step, in JavaScript that Chrome 47 (in
+  Samsung sets of 2017) still understands, computed in a thread of its own and drawn with WebGL 1. Every four minutes it
+  flies in another way under another sky, and the falcon comes by now and then. *OK* on the remote control gives full
+  screen, and after that another sky.
 
 Pure vanilla JavaScript and the Canvas / WebGL2 / Web Audio APIs. Nothing else.
 
