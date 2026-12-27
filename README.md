@@ -105,6 +105,12 @@ there is always new soup ahead.
   velocity averaged over 0.4 s, speed changes eased and ever firmer near the limit. Tuned on recorded
   flights of the fastest forms, it cuts camera jerk 10–50× for ordinary fast forms and 3–13× for the
   wildest ones, against tight following.
+- **On a television** — [navis-tv.html](navis-tv.html) is Navis for the old browser of a television: the same
+  step, seeds, way of following and looks in JavaScript that Chrome 47 (in Samsung sets of 2017) still
+  understands, drawn with WebGL 1. What you see is as high as a laptop's window, so that the dots can be seen
+  from a couch. The camera sails on by itself and goes along with a form now and then, and the rules change
+  every four minutes. *OK* on the remote control gives full screen, and after that another world. A
+  television that opens [navis.html](navis.html) is sent there by itself.
 
 ## Abyssus: the deep world
 
@@ -192,7 +198,11 @@ Every world except Vivarium carries the same kit:
   a step (Navis also in between, with trails that last as long on any display). A slow device catches up at
   most one step per frame, and only with time to spare; Primordium II and Lenia never do. A paused world is
   only drawn again when something in the picture changes.
-- **Primordium** — O(n) particle simulation on a spatial hash, asymmetric force matrix.
+- **Primordium** — O(n) particle simulation on a spatial hash, asymmetric force matrix. A television that
+  opens it is sent on to [primordium-tv.html](primordium-tv.html): the same step, seeds and looks in
+  JavaScript that Chrome 47 (in Samsung sets of 2017) still understands, drawn with WebGL 1. The world is as
+  high as a laptop's window, so that the dots can be seen from a couch, and gets new rules every four
+  minutes. *OK* on the remote control gives full screen, and after that another world.
 - **Primordium II** — the same force law in its continuum limit, entirely on the GPU (WebGL2): each species deposits a density field, the fields are blurred to the interaction radius, and every particle surfs their gradients in a fragment shader. Rendered with HDR trails and a two-level bloom pyramid. Scales to hundreds of thousands of particles. On a GPU that cannot keep up it sheds nearly half of them after four seconds and says so, unless you set their number yourself; if that makes no clear difference they all come back.
 - **Lenia** — Bert Chan's continuous cellular automaton on the GPU: a polar-sampled ring kernel convolved in a fragment shader, a Gaussian growth function, bicubic upscaling and HDR bloom. The Orbium preset plants the authentic published creature; the dish reseeds itself after extinctions.
 - **Mycelia / Formica** — agents reading & depositing onto diffusing scent fields (separable box-blur + evaporation), rendered by tone-mapping the field.
