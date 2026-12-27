@@ -105,6 +105,12 @@ there is always new soup ahead.
   velocity averaged over 0.4 s, speed changes eased and ever firmer near the limit. Tuned on recorded
   flights of the fastest forms, it cuts camera jerk 10–50× for ordinary fast forms and 3–13× for the
   wildest ones, against tight following.
+- **On a television** — [navis-tv.html](navis-tv.html) is Navis for the old browser of a television: the same
+  step, seeds, way of following and looks in JavaScript that Chrome 47 (in Samsung sets of 2017) still
+  understands, drawn with WebGL 1. What you see is as high as a laptop's window, so that the dots can be seen
+  from a couch. The camera sails on by itself and goes along with a form now and then, and the rules change
+  every four minutes. *OK* on the remote control gives full screen, and after that another world. A
+  television that opens [navis.html](navis.html) is sent there by itself.
 
 ## Abyssus: the deep world
 
