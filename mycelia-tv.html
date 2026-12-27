@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mycelia TV · slime intelligence</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Cdefs%3E%3CradialGradient%20id='g'%3E%3Cstop%20offset='0'%20stop-color='%23f3c14b'%20stop-opacity='.45'/%3E%3Cstop%20offset='1'%20stop-color='%23f3c14b'%20stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%2305060a'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='14'%20fill='url(%23g)'/%3E%3Ccircle%20cx='16.00'%20cy='6.70'%20r='2.7'%20fill='%23f3c14b'/%3E%3Ccircle%20cx='22.58'%20cy='9.42'%20r='2.7'%20fill='%23f3c14b'/%3E%3Ccircle%20cx='25.30'%20cy='16.00'%20r='2.7'%20fill='%23f3c14b'/%3E%3Ccircle%20cx='22.58'%20cy='22.58'%20r='2.7'%20fill='%23f3c14b'/%3E%3Ccircle%20cx='16.00'%20cy='25.30'%20r='2.7'%20fill='%23f3c14b'/%3E%3Ccircle%20cx='9.42'%20cy='22.58'%20r='2.7'%20fill='%23f3c14b'/%3E%3Ccircle%20cx='6.70'%20cy='16.00'%20r='2.7'%20fill='%23f3c14b'/%3E%3Ccircle%20cx='9.42'%20cy='9.42'%20r='2.7'%20fill='%23f3c14b'/%3E%3Ccircle%20cx='16.0'%20cy='13.6'%20r='2.3'%20fill='%23f8dd9c'/%3E%3Ccircle%20cx='13.9'%20cy='17.4'%20r='2.3'%20fill='%23f8dd9c'/%3E%3Ccircle%20cx='18.1'%20cy='17.4'%20r='2.3'%20fill='%23f8dd9c'/%3E%3C/svg%3E">
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#000;color:#dfe6f0;
+    font-family:Menlo,Consolas,"DejaVu Sans Mono",monospace}
+  #c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
+  #t{position:fixed;left:4%;bottom:6%;font-size:26px;line-height:1.5;text-shadow:0 0 8px #000,0 0 2px #000;
+    pointer-events:none;transition:opacity 1s;-webkit-transition:opacity 1s}
+  #t h1{margin:0;font-size:32px;font-weight:400;letter-spacing:.3em;color:#f3c14b}
+  #t p{margin:0}
+  #i{font-size:18px;color:#9fb0c0}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Thousands of blind crawlers follow a glowing scent and weave living networks of veins"></canvas>
+<div id="t"><h1>MYCELIA</h1><p id="h"></p><p id="i"></p></div>
+<script>
+"use strict";
+// Mycelia for the browser of a television. That browser is as old as the set: one from 2017 has Chrome 47 inside. Hence
+// the old-fashioned JavaScript, and plain WebGL 1 without anything a set might lack. The culture is as large as that of
+// mycelia.html: 14000 crawlers in three strains on a field 340 cells long. There is no panel, for a remote control only
+// has OK. A culture is at its best while it grows and thins out in the end to a few straight strands, so before that a new
+// one is sown, with other rules and other colours. What the crawlers do, the presets and the looks are those of mycelia.html.
+var K=3,MOST=340,C={n:14000,w:MOST,h:191};                    // strains; the longest side of the field; crawlers, and the field
+var BYTES=16+MOST*MOST*4;                                      // a state: step, milliseconds, width and height, and then the picture
+function rand32(){return (Math.random()*4294967296)>>>0;}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function now(){return window.performance&&performance.now?performance.now():Date.now();}
+function el(id){return document.getElementById(id);}
+
+// ---- rules and colours: those of mycelia.html, where a seed gives the same rules ----
+var mat=[],seed=0,name="",pal=-1,set=-1,turn=0,cols=[];
+var usual=[0.4,9,0.55,1,0.9,1];                                // angle and reach of the senses, turn, speed, what stays of the scent, how far it spreads
+var sets=[   // a preset: what a strain makes of its own scent, of the next one and of the rest; its settings; and how many seconds it lives
+  ["web",1,-0.2,-0.2,[0.5,9,0.55,1,0.9,1],35],
+  ["weave",0.7,0.9,-0.4,[0.4,11,0.5,1,0.9,1],26],
+  ["coral",1,0.15,0.15,[0.4,5,0.75,0.8,0.965,0.55],17],
+  ["flow",0.85,-0.1,-0.1,[0.25,18,0.25,1,0.9,1],15],
+  ["cells",1,-0.7,-0.7,[0.55,7,0.55,1,0.92,1],50]
+];
+var pals=[
+  function(i){return hsl(i/K*360,0.92,0.56);},                 // spectrum
+  function(i){return hsl(i/K*60,1,0.5+0.12*i/K);},             // fire
+  function(i){return hsl(170+i/K*120,0.85,0.6);},              // ice
+  function(i){return hsl(i/K*330,0.8,0.7);},                   // candy
+  function(i){return hsl(45,0.72,0.4+0.42*i/(K-1));}           // amber
+];
+function hsl(h,s,l){
+  var a=s*Math.min(l,1-l),o=[],j,x;h/=360;
+  for(j=0;j<3;j++){x=([0,8,4][j]+h*12)%12;o.push(l-a*Math.max(-1,Math.min(x-3,Math.min(9-x,1))));}
+  return o;
+}
+function genSeed(s){
+  var a=(seed=s>>>0)||1,i,t;
+  function r(){a=a+0x6D2B79F5|0;t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}
+  for(i=0;i<K*K;i++){t=r()*2-1;mat[i]=i%(K+1)?t:0.35+0.6*r();}   // a strain likes its own scent, so that networks form
+}
+function other(was){return was<0?0:(was+1+Math.floor(Math.random()*4))%5;}   // one of five, and never the same twice in a row
+function another(){   // by turns rules from a seed and one of the presets
+  var i,j,p,o;
+  if(turn++%2){
+    p=sets[set=set<0?Math.floor(Math.random()*5):other(set)];name=p[0];worldT=p[5];
+    for(i=0;i<K;i++)for(j=0;j<K;j++)mat[i*K+j]=i===j?p[1]:j===(i+1)%K?p[2]:p[3];
+  }else{genSeed(rand32());name="seed "+seed.toString(36)+"-"+K;worldT=42;}
+  pal=other(pal);cols=[];for(i=0;i<K;i++)cols=cols.concat(pals[pal](i));
+  o=rules();o.sow=true;send(o);
+}
+function rules(){return {mat:mat,set:turn%2?usual:sets[set][4],cols:cols,w:C.w,h:C.h};}
+
+// ---- the culture, in a thread of its own ----
+// Every crawler smells ahead, to its left and to its right, turns to where it likes the scent most, takes a step and
+// leaves a drop of its own scent. The scent spreads and evaporates. Every buffer that comes in goes back with the next
+// state in it. It is the step of mycelia.html, but a crawler keeps its heading as a direction instead of an angle, so
+// that nothing has to be looked up in sines and cosines.
+function world(port,C){
+  var n=C.n,K=3,DROP=5,GAIN=0.06*512,JIT=0.12,T=0.3333333,w=0,h=0,f=null,tmp=null,stepN=0,mat=null,S=null,cols=null,to=null,rng=(Math.random()*4294967296)|0;
+  var X=new Float32Array(n),Y=new Float32Array(n),U=new Float32Array(n),V=new Float32Array(n),kind=new Uint8Array(n);
+  var TONE=new Uint8Array(4097),old=null,glow=0;   // the scent of the culture before, which nobody smells any more, and how much of it still shows
+  function clock(){return typeof performance!=="undefined"&&performance.now?performance.now():Date.now();}
+  function rnd(){rng=Math.imul(rng,1664525)+1013904223|0;return (rng>>>0)/4294967296;}
+  function sow(i,w,h){var a=rnd()*6.2832;X[i]=rnd()*w;Y[i]=rnd()*h;U[i]=Math.cos(a);V[i]=Math.sin(a);}
+  function size(nw,nh){   // the culture grows or shrinks along with the window
+    var i,x,y,c,q,g=new Float32Array(nw*nh*K);
+    if(!f)for(i=0;i<n;i++){sow(i,nw,nh);kind[i]=(rnd()*K)|0;}
+    else{
+      for(y=0;y<nh;y++)for(x=0;x<nw;x++){q=(((y+0.5)*h/nh|0)*w+((x+0.5)*w/nw|0))*K;for(c=0;c<K;c++)g[(y*nw+x)*K+c]=f[q+c];}
+      for(i=0;i<n;i++){X[i]*=nw/w;Y[i]*=nh/h;}
+    }
+    w=nw;h=nh;f=g;old=null;tmp=new Float32Array(w*h*K);
+  }
+  function step(){
+    var sd=S[1],ca=Math.cos(S[0])*sd,sa=Math.sin(S[0])*sd,ct=Math.cos(S[2]),st=Math.sin(S[2]),sp=S[3];
+    var i,s,x,y,u,v,p,q,gx,gy,m0,m1,m2,F,L,R,t,d,e;
+    for(i=0;i<n;i++){
+      s=kind[i];x=X[i];y=Y[i];u=U[i];v=V[i];m0=mat[s*K];m1=mat[s*K+1];m2=mat[s*K+2];
+      gx=x+u*sd;gy=y+v*sd;if(gx<0)gx+=w;else if(gx>=w)gx-=w;if(gy<0)gy+=h;else if(gy>=h)gy-=h;
+      q=((gy|0)*w+(gx|0))*K;F=f[q]*m0+f[q+1]*m1+f[q+2]*m2;
+      gx=x+u*ca+v*sa;gy=y+v*ca-u*sa;if(gx<0)gx+=w;else if(gx>=w)gx-=w;if(gy<0)gy+=h;else if(gy>=h)gy-=h;
+      q=((gy|0)*w+(gx|0))*K;L=f[q]*m0+f[q+1]*m1+f[q+2]*m2;
+      gx=x+u*ca-v*sa;gy=y+v*ca+u*sa;if(gx<0)gx+=w;else if(gx>=w)gx-=w;if(gy<0)gy+=h;else if(gy>=h)gy-=h;
+      q=((gy|0)*w+(gx|0))*K;R=f[q]*m0+f[q+1]*m1+f[q+2]*m2;
+      if(F>=L&&F>=R)t=0;else if(F<L&&F<R)t=rnd()<0.5?-1:1;else t=L>R?-1:R>L?1:0;
+      if(t){p=u*ct-v*st*t;v=v*ct+u*st*t;u=p;}
+      d=(rnd()-0.5)*JIT;e=d*(1-d*d/6);d=1-d*d/2;p=u*d-v*e;v=v*d+u*e;u=p;   // a little noise in the heading
+      d=1.5-0.5*(u*u+v*v);u*=d;v*=d;                                        // and it stays one long
+      x+=u*sp;y+=v*sp;if(x<0)x+=w;else if(x>=w)x-=w;if(y<0)y+=h;else if(y>=h)y-=h;
+      X[i]=x;Y[i]=y;U[i]=u;V[i]=v;f[((y|0)*w+(x|0))*K+s]+=DROP;
+    }
+    stepN++;
+  }
+  function spread(){   // the scent goes to the cells around, and some of it evaporates
+    var keep=S[4],dif=S[5],od=1-dif,W3=w*K,x,y,r,up,dn,l=W3-K;
+    for(y=0;y<h;y++){
+      r=y*W3;
+      for(x=0;x<K;x++){tmp[r+x]=(f[r+l+x]+f[r+x]+f[r+x+K])*T;tmp[r+l+x]=(f[r+l+x-K]+f[r+l+x]+f[r+x])*T;}
+      for(x=r+K;x<r+l;x++)tmp[x]=(f[x-K]+f[x]+f[x+K])*T;
+    }
+    for(y=0;y<h;y++){
+      r=y*W3;up=(y===0?h-1:y-1)*W3-r;dn=(y===h-1?0:y+1)*W3-r;
+      for(x=r;x<r+W3;x++)f[x]=(f[x]*od+(tmp[x+up]+tmp[x]+tmp[x+dn])*T*dif)*keep;
+    }
+  }
+  function write(b){   // the picture: every strain its colour, and more scent more light, never too much
+    var o=new Uint8Array(b,16),N=w*h,p,q=0,i=0,a,c,d,r,g=GAIN,v=f;
+    if(old){for(p=0;p<N*K;p++)tmp[p]=f[p]+old[p]*glow;v=tmp;if((glow*=0.94)<0.0005)old=null;}   // the culture before dies away
+    var r0=cols[0]*g,g0=cols[1]*g,b0=cols[2]*g,r1=cols[3]*g,g1=cols[4]*g,b1=cols[5]*g,r2=cols[6]*g,g2=cols[7]*g,b2=cols[8]*g;
+    for(p=0;p<N;p++){
+      a=v[q];c=v[q+1];d=v[q+2];q+=3;
+      r=a*r0+c*r1+d*r2;o[i]=TONE[r<4096?r|0:4096];
+      r=a*g0+c*g1+d*g2;o[i+1]=TONE[r<4096?r|0:4096];
+      r=a*b0+c*b1+d*b2;o[i+2]=TONE[r<4096?r|0:4096];o[i+3]=255;i+=4;
+    }
+  }
+  for(var i=0;i<=4096;i++)TONE[i]=Math.round(255*(1-Math.exp(-i/512)));
+  port.onmessage=function(e){
+    var d=e.data,i,t,o;
+    if(d.mat){mat=d.mat;S=d.set;to=d.cols;if(!cols)cols=to.slice();if(d.w!==w||d.h!==h)size(d.w,d.h);if(d.sow&&stepN){old=f;glow=1;f=new Float32Array(w*h*K);for(i=0;i<n;i++)sow(i,w,h);}}
+    if(d.buf){
+      t=clock();for(i=0;i<9;i++)cols[i]+=(to[i]-cols[i])*0.0083;   // the colours change over in a few seconds
+      step();spread();write(d.buf);o=new Float32Array(d.buf,0,4);o[0]=stepN;o[1]=clock()-t;o[2]=w;o[3]=h;port.postMessage(d.buf,[d.buf]);
+    }
+  };
+}
+
+// ---- the thread, and the world's clock ----
+// Up to nine states are on their way, so the page only has to move smoothly from one to the next. How fast the world's
+// time goes follows from how many of them lie ready: 60 steps a second if the set can, and otherwise as fast as it
+// can. Four in hand carry it over the moments when the processor is needed elsewhere. A state begins with the number of
+// the step and the milliseconds it took.
+var POOL=9,READY=4,thread=null,port=null,Q=[],spare=[],tau=0,pace=40,ahead=READY,tempo=0,stepMs=0;
+function send(m){if(thread)thread.postMessage(m,m.buf?[m.buf]:[]);else if(port)port.onmessage({data:m});}
+function got(b){Q.push(new Float32Array(b));}
+function here(){   // no workers: the same function, on the page itself
+  if(port)return;
+  if(thread){thread.terminate();thread=null;}
+  port={postMessage:got};Q=[];spare=[];tau=0;
+  for(var i=0;i<POOL;i++)spare.push(new ArrayBuffer(BYTES));
+  world(port,C);send(rules());
+}
+function startWorld(){
+  try{
+    thread=new Worker(URL.createObjectURL(new Blob(["("+world+")(self,"+JSON.stringify(C)+")"],{type:"text/javascript"})));
+    thread.onmessage=function(e){got(e.data);};thread.onerror=here;
+    send(rules());for(var i=0;i<POOL;i++)send({buf:new ArrayBuffer(BYTES)});
+  }catch(e){here();}
+  setTimeout(function(){if(!Q.length)here();},4000);
+}
+function clock(dt){
+  if(port&&spare.length)send({buf:spare.pop()});   // at most one step a frame
+  if(!Q.length)return false;
+  if(!tau){   // begin with four in hand, at the pace the first of them suggest
+    if(Q.length<READY)return false;
+    for(var i=0,ms=1e9;i<Q.length;i++)ms=Math.min(ms,Q[i][1]);
+    tau=Q[0][0];pace=clamp(700/ms,10,60);tempo=pace;
+  }
+  var end=Q[Q.length-1][0],t0=tau;
+  ahead+=(end-tau-ahead)*(1-Math.exp(-dt/0.12));
+  pace=clamp(pace+(ahead-READY)*0.4*dt,4,60);
+  tau=Math.min(end,tau+clamp(pace+(ahead-READY)*1.5,0,60)*dt);
+  if(dt>0)tempo+=((tau-t0)/dt-tempo)*(1-Math.exp(-dt/1.5));
+  while(Q.length>1&&tau>=Q[1][0]){
+    var o=Q.shift();stepMs+=(o[1]-stepMs)*0.05;
+    if(thread)send({buf:o.buffer});else spare.push(o.buffer);
+  }
+  return true;
+}
+
+// ---- drawing: the field enlarged, as smoothly as a browser does it ----
+// In two turns, first along and then up and down, both between two states. All places are worked out in the vertex
+// program, one strip for every column or row of the field, for the chip of a television is not precise enough for it.
+var gl=null,G={},mid=null,tex=[],bStrip,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
+var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
+var VS_BIG=["precision highp float;",
+  "attribute vec3 aC;uniform float uN,uUp;",   // which gap between two source pixels, which side of it, which end across; source pixels along; the second turn
+  "varying float vT;varying vec2 vA,vB,vC,vD;",
+  "vec2 at(float k){float a=(aC.x+k)/uN;return uUp>.5?vec2(aC.z,a):vec2(a,aC.z);}",
+  "void main(){",
+  "  float a=(aC.x+aC.y-.5)/uN;vT=aC.y;vA=at(-1.5);vB=at(-.5);vC=at(.5);vD=at(1.5);",
+  "  gl_Position=uUp>.5?vec4(aC.z*2.-1.,1.-2.*a,0.,1.):vec4(a*2.-1.,aC.z*2.-1.,0.,1.);",
+  "}"].join("\n");
+var CUBE=["varying float vT;varying vec2 vA,vB,vC,vD;",   // the weights of a browser that enlarges a picture smoothly (Mitchell and Netravali)
+  "float far(float t){return .05556+t*(-.5+t*(.83333-.38889*t));}",
+  "float near(float t){return .88889+t*t*(1.16667*t-2.);}",""].join("\n");
+var FS_ALONG=CUBE+["uniform sampler2D uA,uB;uniform float uF;",
+  "vec3 at(vec2 p){return mix(texture2D(uA,p).rgb,texture2D(uB,p).rgb,uF);}",
+  "void main(){gl_FragColor=vec4(at(vA)*far(vT)+at(vB)*near(vT)+at(vC)*near(1.-vT)+at(vD)*far(1.-vT),1.);}"].join("\n");
+var FS_UP=CUBE+["uniform sampler2D uA;uniform float uLight;",
+  "void main(){",
+  "  vec3 c=texture2D(uA,vA).rgb*far(vT)+texture2D(uA,vB).rgb*near(vT)+texture2D(uA,vC).rgb*near(1.-vT)+texture2D(uA,vD).rgb*far(1.-vT);",
+  "  gl_FragColor=vec4(c*uLight,1.);",
+  "}"].join("\n");
+function program(vs,fs){
+  var p=gl.createProgram(),src=[vs,PREC+fs],i,s;
+  for(i=0;i<2;i++){
+    s=gl.createShader(i?gl.FRAGMENT_SHADER:gl.VERTEX_SHADER);gl.shaderSource(s,src[i]);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)&&!gl.isContextLost())throw new Error("shader: "+gl.getShaderInfoLog(s));
+    gl.attachShader(p,s);
+  }
+  gl.bindAttribLocation(p,0,"aC");gl.bindAttribLocation(p,1,"aP");gl.bindAttribLocation(p,2,"aS");gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)&&!gl.isContextLost())throw new Error("program: "+gl.getProgramInfoLog(p));
+  p.u={};for(i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS)-1;i>=0;i--){
+    s=gl.getActiveUniform(p,i).name;p.u[s.replace("[0]","")]=gl.getUniformLocation(p,s);}
+  return p;
+}
+function target(w,h,f){   // a texture to draw in, w x h pixels
+  var t=gl.createTexture(),b=gl.createFramebuffer(),c=gl.TEXTURE_2D;
+  gl.bindTexture(c,t);gl.texImage2D(c,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(c,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(c,gl.TEXTURE_MAG_FILTER,f);
+  gl.texParameteri(c,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(c,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,b);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,c,t,0);
+  gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  return {t:t,f:b,w:w,h:h};
+}
+function drop(o){if(o){gl.deleteTexture(o.t);gl.deleteFramebuffer(o.f);}}
+function buffer(kind,data,use){var b=gl.createBuffer();gl.bindBuffer(kind,b);gl.bufferData(kind,data,use);return b;}
+function makeGL(){
+  var o={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false},x;
+  gl=cv.getContext("webgl",o)||cv.getContext("experimental-webgl",o);
+  if(!gl)throw new Error("no WebGL");
+  x=gl.getExtension("WEBGL_debug_renderer_info");if(x)gpu=" &nbsp;·&nbsp; "+gl.getParameter(x.UNMASKED_RENDERER_WEBGL);
+  G.along=program(VS_BIG,FS_ALONG);G.up=program(VS_BIG,FS_UP);
+  var s=[],i,j;
+  for(i=0;i<=MOST;i++)for(j=0;j<6;j++)s.push(i,[0,1,0,0,1,1][j],[0,0,1,1,0,1][j]);
+  bStrip=buffer(gl.ARRAY_BUFFER,new Float32Array(s),gl.STATIC_DRAW);
+  gl.disable(gl.DITHER);gl.enableVertexAttribArray(0);mid=null;
+  for(i=0;i<2;i++)tex[i]={t:gl.createTexture(),step:-1,w:0,h:0};
+  resize();
+}
+function resize(){
+  var iw=Math.max(1,window.innerWidth),ih=Math.max(1,window.innerHeight),s=LV[lv]*Math.min(window.devicePixelRatio||1,1080/ih),w=C.w,h=C.h;
+  pw=Math.max(16,Math.round(iw*s));ph=Math.max(16,Math.round(ih*s));cv.width=pw;cv.height=ph;s=MOST/Math.max(iw,ih);
+  C.w=Math.max(16,Math.round(iw*s));C.h=Math.max(16,Math.round(ih*s));if((w!==C.w||h!==C.h)&&mat.length)send(rules());
+  if(gl){drop(mid);mid=null;}
+}
+function texture(o){   // the texture with this state; the one after it goes in the other
+  var q=tex[o[0]%2],c=gl.TEXTURE_2D,b;gl.bindTexture(c,q.t);
+  if(q.step===o[0])return;
+  b=new Uint8Array(o.buffer,16,o[2]*o[3]*4);q.step=o[0];
+  if(q.w===o[2]&&q.h===o[3]){gl.texSubImage2D(c,0,0,0,q.w,q.h,gl.RGBA,gl.UNSIGNED_BYTE,b);return;}
+  q.w=o[2];q.h=o[3];gl.texImage2D(c,0,gl.RGBA,q.w,q.h,0,gl.RGBA,gl.UNSIGNED_BYTE,b);
+  gl.texParameteri(c,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(c,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.texParameteri(c,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(c,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+}
+function pass(p,to,w,h,n,up){   // one of the two turns
+  gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(p);
+  gl.uniform1f(p.u.uN,n);gl.uniform1f(p.u.uUp,up);gl.uniform1i(p.u.uA,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,bStrip);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+}
+function draw(s,e,f,light){   // f: how far between the states s and e
+  var w=e[2],h=e[3];
+  if(!mid||mid.h!==h){drop(mid);mid=target(pw,h,gl.NEAREST);}
+  gl.activeTexture(gl.TEXTURE1);texture(e);gl.activeTexture(gl.TEXTURE0);texture(s);
+  pass(G.along,mid,pw,h,w,0);gl.uniform1i(G.along.u.uB,1);gl.uniform1f(G.along.u.uF,f);gl.drawArrays(gl.TRIANGLES,0,(w+1)*6);
+  gl.bindTexture(gl.TEXTURE_2D,mid.t);
+  pass(G.up,null,pw,ph,h,1);gl.uniform1f(G.up.u.uLight,light);gl.drawArrays(gl.TRIANGLES,0,(h+1)*6);
+}
+
+// ---- sharpness: as many pixels as the set can draw smoothly ----
+// Tried out behind black at the start, from the middle up or down. If the drawing becomes too heavy later on, it goes
+// a step coarser. After a minute without trouble it tries a step finer, and if that proves too heavy, again after ten.
+// A step coarser that does not help is taken back: then the drawing is not what holds things up. A set for which even
+// the coarsest is too heavy shows every other picture: an even 30 a second looks calmer than 40 with gaps.
+var LV=[1,0.8,0.667,0.5,0.375],lv=2,half=false,phase=0,frames=0,sum=0,took=[],good=-1,start=0;
+var slow=0,was=0,noDown=0,noUp=60,sinceUp=1e9;
+function level(l){lv=l;resize();frames=-4;sum=0;took=[];}
+function smooth(){   // 50 or 60 pictures a second, and fewer than one in eight skipped
+  var n=took.length,mid=took.sort(function(a,b){return a-b;})[n>>1],late=0,i;
+  for(i=0;i<n;i++)if(took[i]>1.5*mid)late++;
+  took=[];return mid<21.5&&late*8<n;
+}
+function tryOut(ft){
+  if(++frames<=0)return;
+  sum+=Math.min(ft,100);took.push(ft);if(phase?frames<24&&(sum<700||frames<5):frames<36&&sum<3000)return;
+  var avg=sum/frames,ok=smooth();frames=sum=0;
+  if(phase===0){phase=1;return;}   // the first ones count for nothing: starting up takes its time
+  if(ok){good=lv;if(lv>0&&!start){level(lv-1);return;}}
+  else if(good>=0)level(good);
+  else if(lv<4){start=start||avg;level(lv+1);return;}
+  else if(avg>0.9*start)level(2);           // not the drawing, but a browser that never goes any faster
+  else half=avg>21.5&&avg<30;
+  phase=2;
+}
+function keepUp(ft,dt){
+  noDown-=dt;noUp-=dt;sinceUp+=dt;if(ft>500||++frames<=0)return;
+  sum+=ft;took.push(ft);if(sum<2000)return;
+  var avg=sum/frames,ok=smooth();frames=sum=0;
+  if(was){if(avg>0.93*was){level(lv-1);noDown=3600;}was=0;return;}
+  slow=(half?avg>40:!ok)?slow+1:0;
+  if(slow>1&&noDown<=0&&(lv<4||!half&&avg>21.5&&avg<30)){
+    slow=0;noUp=sinceUp<15?600:60;
+    if(lv<4){was=avg;level(lv+1);}else half=true;
+  }else if(!slow&&noUp<=0&&(half||lv>0)){
+    sinceUp=0;noUp=60;
+    if(half)half=false;else level(lv-1);
+  }
+}
+
+// ---- the page: the text, the one button, the loop ----
+var last=0,odd=false,fade=0,lostT=0,textT=1e9,infoT=0,every=20,broken=false,tried=false,pressed=0,atX=0,atY=0,gpu="";
+var worldT=0;
+function isFull(){var d=document;return !!(d.fullscreenElement||d.webkitFullscreenElement||d.webkitCurrentFullScreenElement);}
+function canFull(){var e=document.documentElement;
+  return e.requestFullscreen||e.webkitRequestFullscreen||e.webkitRequestFullScreen||e.mozRequestFullScreen||null;}
+function wake(s){textT=s;el("t").style.opacity=1;cv.style.cursor="";info();}
+function info(){
+  var ua=navigator.userAgent,b=/Chrome\/(\d+)/.exec(ua)||/Version\/([\d.]+)/.exec(ua);
+  el("h").innerHTML=broken?"":canFull()&&!isFull()&&!tried?"OK &nbsp;full screen":"OK &nbsp;another world";
+  if(!broken)el("i").innerHTML=[name,Math.round(1000/every)+" pictures and "+Math.round(tempo)+" steps a second",
+    pw+" x "+ph+(half?" half":""),stepMs.toFixed(1)+" ms",(b?"Chrome "+b[1]:"")+gpu].join(" &nbsp;·&nbsp; ");
+}
+function trouble(e){   // on a television nobody can look under the bonnet, so it says what is wrong
+  broken=true;textT=1e9;el("t").style.opacity=1;el("h").innerHTML="";
+  el("i").innerHTML="Mycelia cannot run here: "+(e&&e.message||e)+"<br>"+navigator.userAgent;
+}
+function press(){
+  var f=canFull(),p,t=now();
+  if(broken||t-pressed<700)return;   // some sets report one press as a key and as a click
+  pressed=t;
+  if(f&&!isFull()&&!tried){tried=true;try{p=f.call(document.documentElement);if(p&&p["catch"])p["catch"](function(){});}catch(e){}}
+  else{another();tried=!isFull();}
+  stayOn();wake(5);
+}
+function stayOn(){   // newer browsers can be asked to keep the screen on
+  try{if(navigator.wakeLock)navigator.wakeLock.request("screen")["catch"](function(){});}catch(e){}
+}
+function frame(t){
+  if(broken)return;
+  raf(frame);
+  try{picture(typeof t==="number"?t:now());}catch(e){trouble(e);}
+}
+function picture(t){
+  if(half&&phase===2&&(odd=!odd))return;
+  var ft=t-last,dt=clamp(ft/1000,0,0.1),s,e;last=t;
+  if(!clock(dt))return;
+  if(!gl||gl.isContextLost()){lost(ft/1000);return;}
+  if(lostT){lostT=0;if(textT<=0)wake(3);}
+  if((worldT-=dt)<=0)another();
+  if(phase<2)tryOut(ft);else{keepUp(ft,dt);fade=Math.min(1,fade+dt/2.5);if(fade<1&&textT>1e8)wake(9);}
+  s=Q[0];e=Q.length>1?Q[1]:s;draw(s,e,e===s?0:clamp(tau-s[0],0,1),fade*fade*(3-2*fade));
+  if(ft>0&&ft<1000)every+=(ft-every)*0.03;
+  if(textT>0){
+    textT-=ft/1000;
+    if(textT<=0){el("t").style.opacity=0;cv.style.cursor="none";}
+    else if((infoT-=dt)<0){infoT=0.5;info();}
+  }
+}
+// A set may take the graphics chip away at any time, or not give it at all for a while. The world plays on in its own
+// thread, so only the drawing has to start again: when the chip is given back, or else on a new canvas, tried every ten
+// seconds for as long as it takes.
+function startDrawing(){
+  cv.addEventListener("webglcontextlost",function(e){e.preventDefault();},false);
+  cv.addEventListener("webglcontextrestored",startAgain,false);
+  startAgain();
+}
+function startAgain(){
+  try{makeGL();}
+  catch(e){
+    if(gl&&!gl.isContextLost()){trouble(e);return;}
+    gl=null;textT=0;el("t").style.opacity=1;el("h").innerHTML="";
+    el("i").innerHTML="No graphics chip to draw with (WebGL). Trying again.<br>"+navigator.userAgent;
+  }
+}
+function lost(sec){
+  if((lostT+=sec)<4)return;
+  lostT=-6;
+  var c=cv.cloneNode(false);cv.parentNode.replaceChild(c,cv);cv=c;startDrawing();
+}
+function raf(f){(window.requestAnimationFrame||window.webkitRequestAnimationFrame||function(g){setTimeout(function(){g(now());},16);}).call(window,f);}
+try{
+  resize();another();
+  window.addEventListener("resize",resize,false);
+  document.addEventListener("click",press,false);
+  document.addEventListener("keydown",function(e){if(e.keyCode===13||e.keyCode===32){e.preventDefault();press();}},false);
+  document.addEventListener("mousemove",function(e){   // the pointer brings the text back, if it really moves
+    if(textT<4&&phase===2&&(Math.abs(e.clientX-atX)>2||Math.abs(e.clientY-atY)>2))wake(4);atX=e.clientX;atY=e.clientY;},false);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)stayOn();},false);
+  document.addEventListener("fullscreenchange",function(){tried=false;},false);
+  document.addEventListener("webkitfullscreenchange",function(){tried=false;},false);
+  info();startDrawing();startWorld();stayOn();raf(frame);
+}catch(e){trouble(e);}
+</script>
+</body>
+</html>

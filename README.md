@@ -206,6 +206,12 @@ Every world except Vivarium carries the same kit:
 - **Primordium II** — the same force law in its continuum limit, entirely on the GPU (WebGL2): each species deposits a density field, the fields are blurred to the interaction radius, and every particle surfs their gradients in a fragment shader. Rendered with HDR trails and a two-level bloom pyramid. Scales to hundreds of thousands of particles. On a GPU that cannot keep up it sheds nearly half of them after four seconds and says so, unless you set their number yourself; if that makes no clear difference they all come back.
 - **Lenia** — Bert Chan's continuous cellular automaton on the GPU: a polar-sampled ring kernel convolved in a fragment shader, a Gaussian growth function, bicubic upscaling and HDR bloom. The Orbium preset plants the authentic published creature; the dish reseeds itself after extinctions.
 - **Mycelia / Formica** — agents reading & depositing onto diffusing scent fields (separable box-blur + evaporation), rendered by tone-mapping the field.
+- **Mycelia on a television** — a television that opens it is sent on to [mycelia-tv.html](mycelia-tv.html): the
+  same 14000 crawlers and rules in JavaScript that Chrome 47 (in Samsung sets of 2017) still understands, computed in
+  a thread of its own, and the field enlarged with WebGL 1. A crawler keeps its heading as a direction instead of an
+  angle, which spares a hundred thousand sines a step. A culture is at its best while it grows, so after 15 to 50
+  seconds a new one is sown, with other rules and colours. *OK* on the remote control gives full screen, and after
+  that another culture.
 - **Vivarium** — Primordium's simulation plus a measurement layer: union-find clustering over the
   spatial hash (sharing one neighbour sweep with the species-mixing metric), circular-mean centroids
   for bodies straddling the toroidal seam, covariance eigenvalues for elongation, and *n*-fold
