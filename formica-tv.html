@@ -203,8 +203,9 @@ function clock(dt){
 
 // ---- drawing: the scent enlarged as smoothly as a browser does it, and over it the nest, the food and the ants ----
 // The enlarging goes in two turns, first along and then up and down. All places are worked out in the vertex program, one
-// strip for every column or row of the field, for the chip of a television is not precise enough for it.
-var gl=null,G={},mid=null,tex=[],bStrip,bCorner,bIndex,bThing,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
+// strip for every column or row of the field, for the chip of a television is not precise enough for it. That chip gets
+// the ants of two states and works out where in between each of them is, so the page has no hand in it.
+var gl=null,G={},mid=null,tex=[],bAt=[],bStrip,bCorner,bIndex,bThing,cv=el("c"),pw=1,ph=1;   // the picture is pw x ph pixels
 var PREC="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
 var VS_BIG=["precision highp float;",
   "attribute vec3 aC;uniform float uN,uUp;",   // which gap between two source pixels, which side of it, which end across; source pixels along; the second turn
@@ -232,8 +233,18 @@ var VS_THING=["precision highp float;",   // a corner; place and heading; half t
   "  vec2 p=aP.xy*uSize.z+aP.zw*vP.x+vec2(-aP.w,aP.z)*vP.y;",
   "  gl_Position=vec4(p.x/uSize.x*2.-1.,1.-p.y/uSize.y*2.,0.,1.);",
   "}"].join("\n");
-var FS_ANT=["varying vec2 vP;varying vec2 vS;uniform vec3 uCol;",   // a short line with round ends
-  "void main(){gl_FragColor=vec4(uCol,clamp(vS.y+.5-length(vec2(max(abs(vP.x)-vS.x,0.),vP.y)),0.,1.));}"].join("\n");
+var VS_ANT=["precision highp float;",   // place in one state; place and heading in the next, and how quick, below zero with a crumb
+  "attribute vec2 aC;attribute vec4 aP;attribute float aS;uniform float uF;uniform vec4 uCell;uniform vec3 uKind;varying vec4 vP;varying vec2 vS;",
+  "void main(){",
+  "  float k=aS*uKind.x;vS=vec2(uKind.y*k,uKind.z)*uCell.w;vec2 p=mix(aC,aP.xy,uF)*uCell.xy;",
+  "  float s=2.*(vS.x+vS.y+1.);vP=vec4(aP.zw,-aP.w,aP.z)*s;gl_PointSize=max(s,1.);",
+  "  gl_Position=k>0.?vec4(p.x*2.-1.,1.-p.y*2.,0.,1.):vec4(2.,2.,2.,1.);",   // the other kind waits for its own turn
+  "}"].join("\n");
+var FS_ANT=["varying vec4 vP;varying vec2 vS;uniform vec3 uCol;",   // a short line with round ends
+  "void main(){",
+  "  vec2 d=gl_PointCoord-.5;d=vec2(dot(d,vP.xy),dot(d,vP.zw));",
+  "  gl_FragColor=vec4(uCol,clamp(vS.y+.5-length(vec2(max(abs(d.x)-vS.x,0.),d.y)),0.,1.));",
+  "}"].join("\n");
 var FS_DISC=["varying vec2 vP;varying vec2 vS;uniform vec3 uCol;uniform vec3 uFall;",   // how dense in the middle, how far out the bend is and how dense there
   "void main(){",
   "  float r=length(vP)/vS.y;",
@@ -268,7 +279,7 @@ function makeGL(){
   gl=cv.getContext("webgl",o)||cv.getContext("experimental-webgl",o);
   if(!gl)throw new Error("no WebGL");
   x=gl.getExtension("WEBGL_debug_renderer_info");if(x)gpu=" &nbsp;·&nbsp; "+gl.getParameter(x.UNMASKED_RENDERER_WEBGL);
-  G.along=program(VS_BIG,FS_ALONG);G.up=program(VS_BIG,FS_UP);G.ant=program(VS_THING,FS_ANT);G.disc=program(VS_THING,FS_DISC);
+  G.along=program(VS_BIG,FS_ALONG);G.up=program(VS_BIG,FS_UP);G.ant=program(VS_ANT,FS_ANT);G.disc=program(VS_THING,FS_DISC);
   var s=[],c=new Float32Array(MANY*8),ix=new Uint16Array(MANY*6),i,j;
   for(i=0;i<=MOST;i++)for(j=0;j<6;j++)s.push(i,[0,1,0,0,1,1][j],[0,0,1,1,0,1][j]);
   bStrip=buffer(gl.ARRAY_BUFFER,new Float32Array(s),gl.STATIC_DRAW);
@@ -277,7 +288,7 @@ function makeGL(){
   bCorner=buffer(gl.ARRAY_BUFFER,c,gl.STATIC_DRAW);bIndex=buffer(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);
   bThing=buffer(gl.ARRAY_BUFFER,things.byteLength,gl.DYNAMIC_DRAW);
   gl.disable(gl.DITHER);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enableVertexAttribArray(0);mid=null;
-  for(i=0;i<2;i++)tex[i]={t:gl.createTexture(),step:-1,w:0,h:0};
+  for(i=0;i<2;i++){tex[i]={t:gl.createTexture(),step:-1,w:0,h:0};bAt[i]={b:buffer(gl.ARRAY_BUFFER,NMAX*20,gl.DYNAMIC_DRAW),step:-1};}
   resize();
 }
 function resize(){
@@ -300,15 +311,21 @@ function pass(p,to,w,h,n,up){   // one of the two turns
   gl.uniform1f(p.u.uN,n);gl.uniform1f(p.u.uUp,up);gl.uniform1i(p.u.uA,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,bStrip);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
 }
-var MANY=NMAX+PILES+2,things=new Float32Array(MANY*24),many=0;   // ants, piles, the nest and its hole
+var MANY=PILES+2,things=new Float32Array(MANY*24),many=0;     // the piles of food, the nest and its hole
 function thing(x,y,a,b,l,d){for(var i=0,o=many++*24;i<4;i++){things[o++]=x;things[o++]=y;things[o++]=a;things[o++]=b;things[o++]=l;things[o++]=d;}}
-function show(p,from,to,k,light){   // the things from .. to in one colour of the palette
+function colour(p,k,light){gl.uniform3f(p.u.uCol,k<0?0:cols[k]*light,k<0?0:cols[k+1]*light,k<0?0:cols[k+2]*light);}   // of the palette
+function show(from,to,k,light){   // the things from .. to in one colour
   if(to<=from)return;
-  gl.useProgram(p);gl.uniform3f(p.u.uSize,pw,ph,ph/H);gl.uniform3f(p.u.uCol,k<0?0:cols[k]*light,k<0?0:cols[k+1]*light,k<0?0:cols[k+2]*light);
-  gl.drawElements(gl.TRIANGLES,(to-from)*6,gl.UNSIGNED_SHORT,from*12);
+  gl.uniform3f(G.disc.u.uSize,pw,ph,ph/H);colour(G.disc,k,light);gl.drawElements(gl.TRIANGLES,(to-from)*6,gl.UNSIGNED_SHORT,from*12);
+}
+function ants(o,next){   // the ants of this state, for one of the two attributes
+  var q=bAt[o[0]%2];gl.bindBuffer(gl.ARRAY_BUFFER,q.b);
+  if(q.step!==o[0]){q.step=o[0];gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(o.buffer,ANTS*4,o[8]*5));}
+  if(next){gl.vertexAttribPointer(1,4,gl.FLOAT,false,20,0);gl.vertexAttribPointer(2,1,gl.FLOAT,false,20,16);}
+  else gl.vertexAttribPointer(0,2,gl.FLOAT,false,20,0);
 }
 function draw(s,e,f,light){   // f: how far between the states s and e
-  var w=e[2],h=e[3],u=H*pw/ph/w,v=H/h,i,k,q,n=e[8],scouts,food,all;light*=dim;   // u and v: how large a cell is
+  var w=e[2],h=e[3],u=H*pw/ph/w,v=H/h,i,q;light*=dim;   // u and v: how large a cell is
   if(s[4]!==e[4]||s[2]!==w||s[3]!==h){s=e;f=0;}   // nothing in between two colonies
   if(!mid||mid.h!==h){drop(mid);mid=target(pw,h,gl.NEAREST);}
   gl.activeTexture(gl.TEXTURE1);texture(e);gl.activeTexture(gl.TEXTURE0);texture(s);
@@ -317,21 +334,17 @@ function draw(s,e,f,light){   // f: how far between the states s and e
   pass(G.up,null,pw,ph,h,1);gl.uniform1f(G.up.u.uLight,light);gl.drawArrays(gl.TRIANGLES,0,(h+1)*6);
   many=0;thing(e[5]*u,e[6]*v,1,0,0,26*u);thing(e[5]*u,e[6]*v,1,0,0,5*u);   // the nest and its hole
   for(i=0;i<e[7];i++){q=HEAD+i*3;thing(e[q]*u,e[q+1]*v,1,0,0,Math.min(34,(3+Math.sqrt(e[q+2]))*1.1));}
-  food=many;
-  for(k=0;k<2;k++){
-    for(i=0,q=ANTS;i<n;i++,q+=5)if(e[q+4]<0===k>0)
-      thing((s[q]+(e[q]-s[q])*f)*u,(s[q+1]+(e[q+1]-s[q+1])*f)*v,e[q+2],e[q+3],k?-2.6*e[q+4]:2.4*e[q+4],k?1.05:0.7);
-    if(!k)scouts=many;
-  }
-  all=many;gl.bindBuffer(gl.ARRAY_BUFFER,bThing);gl.bufferSubData(gl.ARRAY_BUFFER,0,things.subarray(0,many*24));
+  gl.bindBuffer(gl.ARRAY_BUFFER,bThing);gl.bufferSubData(gl.ARRAY_BUFFER,0,things.subarray(0,many*24));
   gl.enable(gl.BLEND);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);
   gl.vertexAttribPointer(1,4,gl.FLOAT,false,24,0);gl.vertexAttribPointer(2,2,gl.FLOAT,false,24,16);
   gl.bindBuffer(gl.ARRAY_BUFFER,bCorner);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,bIndex);
   gl.useProgram(G.disc);
-  gl.uniform3f(G.disc.u.uFall,0.95,0.55,0.5);show(G.disc,0,1,12,light);
-  gl.uniform3f(G.disc.u.uFall,0.55,1-Math.min(0.5,H/ph/(5*u)),0.55);show(G.disc,1,2,-1,light);
-  gl.uniform3f(G.disc.u.uFall,0.95,0.6,0.4);show(G.disc,2,food,15,light);
-  show(G.ant,food,scouts,6,light);show(G.ant,scouts,all,9,light);
+  gl.uniform3f(G.disc.u.uFall,0.95,0.55,0.5);show(0,1,12,light);
+  gl.uniform3f(G.disc.u.uFall,0.55,1-Math.min(0.5,H/ph/(5*u)),0.55);show(1,2,-1,light);
+  gl.uniform3f(G.disc.u.uFall,0.95,0.6,0.4);show(2,many,15,light);
+  gl.useProgram(G.ant);gl.uniform1f(G.ant.u.uF,f);gl.uniform4f(G.ant.u.uCell,1/w,1/h,0,ph/H);ants(s,false);ants(e,true);
+  gl.uniform3f(G.ant.u.uKind,1,2.4,0.7);colour(G.ant,6,light);gl.drawArrays(gl.POINTS,0,e[8]);      // the scouts, and over them
+  gl.uniform3f(G.ant.u.uKind,-1,2.6,1.05);colour(G.ant,9,light);gl.drawArrays(gl.POINTS,0,e[8]);    // those that carry a crumb
   gl.disable(gl.BLEND);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);
 }
 
